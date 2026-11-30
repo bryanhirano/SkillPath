@@ -35,30 +35,46 @@
 				"gaap",
 				"month-end close"
 			],
-			"prerequisites": ["bookkeeping"],
+			"prerequisites": [
+				"bookkeeping"
+			],
 			"hoursPerLevel": 20
 		},
 		{
 			"id": "quickbooks",
 			"name": "QuickBooks",
 			"category": "finance",
-			"aliases": ["quickbooks online", "qbo"],
-			"prerequisites": ["bookkeeping"],
+			"aliases": [
+				"quickbooks online",
+				"qbo"
+			],
+			"prerequisites": [
+				"bookkeeping"
+			],
 			"hoursPerLevel": 8
 		},
 		{
 			"id": "payroll",
 			"name": "Payroll",
 			"category": "finance",
-			"aliases": ["payroll processing", "payroll administration"],
-			"prerequisites": ["bookkeeping"],
+			"aliases": [
+				"payroll processing",
+				"payroll administration"
+			],
+			"prerequisites": [
+				"bookkeeping"
+			],
 			"hoursPerLevel": 10
 		},
 		{
 			"id": "budgeting",
 			"name": "Budgeting",
 			"category": "finance",
-			"aliases": ["budget management", "budget planning", "budgets"],
+			"aliases": [
+				"budget management",
+				"budget planning",
+				"budgets"
+			],
 			"prerequisites": [],
 			"hoursPerLevel": 10
 		},
@@ -73,10 +89,12 @@
 				"financial forecasting",
 				"financial analyst"
 			],
-			"prerequisites": ["excel", "accounting"],
+			"prerequisites": [
+				"excel",
+				"accounting"
+			],
 			"hoursPerLevel": 20
 		},
-
 		{
 			"id": "microsoft-365",
 			"name": "Microsoft 365",
@@ -88,7 +106,11 @@
 				"outlook",
 				"microsoft word",
 				"ms word",
-				"powerpoint"
+				"powerpoint",
+				"sharepoint",
+				"onenote",
+				"microsoft teams",
+				"ms teams"
 			],
 			"prerequisites": [],
 			"hoursPerLevel": 6
@@ -103,7 +125,9 @@
 				"spreadsheets",
 				"pivot tables",
 				"vlookup",
-				"xlookup"
+				"xlookup",
+				"excel macros",
+				"macros"
 			],
 			"prerequisites": [],
 			"hoursPerLevel": 10
@@ -112,7 +136,10 @@
 			"id": "data-entry",
 			"name": "Data Entry",
 			"category": "business",
-			"aliases": ["data input", "typing"],
+			"aliases": [
+				"data input",
+				"typing"
+			],
 			"prerequisites": [],
 			"hoursPerLevel": 4
 		},
@@ -154,7 +181,9 @@
 				"written communication",
 				"verbal communication",
 				"public speaking",
-				"presentation skills"
+				"presentation skills",
+				"interpersonal communication",
+				"presentations"
 			],
 			"prerequisites": [],
 			"hoursPerLevel": 10
@@ -163,11 +192,13 @@
 			"id": "spanish",
 			"name": "Spanish",
 			"category": "business",
-			"aliases": ["bilingual spanish", "spanish language"],
+			"aliases": [
+				"bilingual spanish",
+				"spanish language"
+			],
 			"prerequisites": [],
 			"hoursPerLevel": 40
 		},
-
 		{
 			"id": "project-management",
 			"name": "Project Management",
@@ -179,7 +210,10 @@
 				"project coordination"
 			],
 			"prerequisites": [],
-			"hoursPerLevel": 20
+			"hoursPerLevel": 20,
+			"patterns": [
+				"\\b(?:managed|coordinated|planned|delivered)\\b[^.;]{0,40}\\bprojects?\\b"
+			]
 		},
 		{
 			"id": "agile",
@@ -209,17 +243,27 @@
 				"supervision",
 				"supervised",
 				"mentoring",
-				"coaching"
+				"coaching",
+				"team captain",
+				"captain"
 			],
 			"prerequisites": [],
-			"hoursPerLevel": 25
+			"hoursPerLevel": 25,
+			"patterns": [
+				"\\b(?:led|lead|leading|managed|managing|supervised|supervising|mentored|coached)\\b[^.;]{0,50}\\b(?:teams?|meetings?|staff|engineers|developers|employees|interns)\\b"
+			]
 		},
-
 		{
 			"id": "python",
 			"name": "Python",
 			"category": "programming",
-			"aliases": ["python3", "pandas", "numpy", "django", "flask"],
+			"aliases": [
+				"python3",
+				"pandas",
+				"numpy",
+				"django",
+				"flask"
+			],
 			"prerequisites": [],
 			"hoursPerLevel": 20
 		},
@@ -227,7 +271,17 @@
 			"id": "javascript",
 			"name": "JavaScript",
 			"category": "programming",
-			"aliases": ["js", "es6", "ecmascript", "typescript"],
+			"aliases": [
+				"js",
+				"es6",
+				"ecmascript",
+				"typescript",
+				"jquery",
+				"angular",
+				"angularjs",
+				"vue",
+				"vue.js"
+			],
 			"prerequisites": [],
 			"hoursPerLevel": 20
 		},
@@ -242,7 +296,15 @@
 				"sql server",
 				"t-sql",
 				"sqlite",
-				"relational databases"
+				"relational databases",
+				"oracle",
+				"oracle database",
+				"pl/sql",
+				"ms access",
+				"microsoft access",
+				"database management",
+				"database management systems",
+				"database administration"
 			],
 			"prerequisites": [],
 			"hoursPerLevel": 15
@@ -251,7 +313,17 @@
 			"id": "git",
 			"name": "Git",
 			"category": "programming",
-			"aliases": ["github", "gitlab", "version control"],
+			"aliases": [
+				"github",
+				"gitlab",
+				"version control",
+				"source control",
+				"source code control",
+				"svn",
+				"subversion",
+				"visual sourcesafe",
+				"bitbucket"
+			],
 			"prerequisites": [],
 			"hoursPerLevel": 6
 		},
@@ -259,11 +331,20 @@
 			"id": "linux",
 			"name": "Linux",
 			"category": "cloud",
-			"aliases": ["unix", "bash", "shell scripting", "ubuntu"],
+			"aliases": [
+				"unix",
+				"bash",
+				"shell scripting",
+				"ubuntu",
+				"red hat",
+				"rhel",
+				"centos",
+				"debian",
+				"linux administration"
+			],
 			"prerequisites": [],
 			"hoursPerLevel": 12
 		},
-
 		{
 			"id": "html-css",
 			"name": "HTML & CSS",
@@ -284,19 +365,32 @@
 			"id": "react",
 			"name": "React",
 			"category": "web",
-			"aliases": ["react.js", "reactjs", "react native", "redux"],
-			"prerequisites": ["javascript", "html-css"],
+			"aliases": [
+				"react.js",
+				"reactjs",
+				"react native",
+				"redux"
+			],
+			"prerequisites": [
+				"javascript",
+				"html-css"
+			],
 			"hoursPerLevel": 18
 		},
 		{
 			"id": "node-js",
 			"name": "Node.js",
 			"category": "web",
-			"aliases": ["nodejs", "express.js", "expressjs"],
-			"prerequisites": ["javascript"],
+			"aliases": [
+				"nodejs",
+				"express.js",
+				"expressjs"
+			],
+			"prerequisites": [
+				"javascript"
+			],
 			"hoursPerLevel": 18
 		},
-
 		{
 			"id": "statistics",
 			"name": "Statistics",
@@ -320,7 +414,9 @@
 				"analyzing data",
 				"data cleaning"
 			],
-			"prerequisites": ["excel"],
+			"prerequisites": [
+				"excel"
+			],
 			"hoursPerLevel": 18
 		},
 		{
@@ -333,7 +429,9 @@
 				"data viz",
 				"reporting dashboards"
 			],
-			"prerequisites": ["data-analysis"],
+			"prerequisites": [
+				"data-analysis"
+			],
 			"hoursPerLevel": 12
 		},
 		{
@@ -341,18 +439,24 @@
 			"name": "Tableau",
 			"category": "data",
 			"aliases": [],
-			"prerequisites": ["data-visualization"],
+			"prerequisites": [
+				"data-visualization"
+			],
 			"hoursPerLevel": 10
 		},
 		{
 			"id": "power-bi",
 			"name": "Power BI",
 			"category": "data",
-			"aliases": ["powerbi", "power bi desktop"],
-			"prerequisites": ["data-visualization"],
+			"aliases": [
+				"powerbi",
+				"power bi desktop"
+			],
+			"prerequisites": [
+				"data-visualization"
+			],
 			"hoursPerLevel": 10
 		},
-
 		{
 			"id": "machine-learning",
 			"name": "Machine Learning",
@@ -364,15 +468,21 @@
 				"predictive modeling",
 				"predictive modelling"
 			],
-			"prerequisites": ["python", "statistics"],
+			"prerequisites": [
+				"python",
+				"statistics"
+			],
 			"hoursPerLevel": 30
 		},
-
 		{
 			"id": "aws",
 			"name": "AWS",
 			"category": "cloud",
-			"aliases": ["amazon web services", "ec2", "aws lambda"],
+			"aliases": [
+				"amazon web services",
+				"ec2",
+				"aws lambda"
+			],
 			"prerequisites": [],
 			"hoursPerLevel": 18
 		},
@@ -380,11 +490,16 @@
 			"id": "docker",
 			"name": "Docker",
 			"category": "cloud",
-			"aliases": ["containers", "containerization", "kubernetes"],
-			"prerequisites": ["linux"],
+			"aliases": [
+				"containers",
+				"containerization",
+				"kubernetes"
+			],
+			"prerequisites": [
+				"linux"
+			],
 			"hoursPerLevel": 12
 		},
-
 		{
 			"id": "networking",
 			"name": "Networking",
@@ -393,8 +508,18 @@
 				"tcp/ip",
 				"network administration",
 				"dns",
-				"firewalls",
-				"vpn"
+				"routing",
+				"switching",
+				"subnetting",
+				"ccna",
+				"network+",
+				"comptia network+",
+				"network protocols",
+				"lan",
+				"wan",
+				"osi model",
+				"dhcp",
+				"cisco ios"
 			],
 			"prerequisites": [],
 			"hoursPerLevel": 15
@@ -409,12 +534,592 @@
 				"infosec",
 				"security+",
 				"comptia security+",
-				"vulnerability management",
-				"incident response",
-				"siem"
+				"cissp",
+				"sscp",
+				"gsec",
+				"cysa+",
+				"comptia cysa+",
+				"security awareness",
+				"cybersecurity fundamentals",
+				"security analyst",
+				"information assurance"
 			],
-			"prerequisites": ["networking"],
+			"prerequisites": [
+				"networking"
+			],
 			"hoursPerLevel": 25
+		},
+		{
+			"id": "java",
+			"name": "Java",
+			"category": "programming",
+			"aliases": [
+				"j2ee",
+				"j2se",
+				"j2me",
+				"java ee",
+				"ejb",
+				"javabeans",
+				"jsp",
+				"spring boot",
+				"spring framework"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 20
+		},
+		{
+			"id": "c-cpp",
+			"name": "C / C++",
+			"category": "programming",
+			"aliases": [
+				"c++",
+				"cpp",
+				"c programming",
+				"c language",
+				"embedded c"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 25
+		},
+		{
+			"id": "csharp-dotnet",
+			"name": "C# / .NET",
+			"category": "programming",
+			"aliases": [
+				"c#",
+				"c sharp",
+				".net",
+				".net core",
+				".net framework",
+				"asp.net",
+				"dotnet"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 20
+		},
+		{
+			"id": "ruby",
+			"name": "Ruby",
+			"category": "programming",
+			"aliases": [
+				"ruby on rails",
+				"rails"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 15
+		},
+		{
+			"id": "visual-basic",
+			"name": "Visual Basic / VBA",
+			"category": "programming",
+			"aliases": [
+				"visual basic",
+				"vba",
+				"vb.net",
+				"vb6"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 12
+		},
+		{
+			"id": "software-testing",
+			"name": "Software Testing",
+			"category": "programming",
+			"aliases": [
+				"quality assurance",
+				"software quality assurance",
+				"qa",
+				"test automation",
+				"unit testing",
+				"unit tests",
+				"integration testing",
+				"regression testing",
+				"test procedures",
+				"test cases",
+				"test plans",
+				"selenium",
+				"junit",
+				"pytest"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 12,
+			"patterns": [
+				"\\btest(?:ed|ing)\\b[^.;]{0,40}\\b(?:software|applications?|releases?|features|code)\\b"
+			]
+		},
+		{
+			"id": "software-design",
+			"name": "Software Design",
+			"category": "programming",
+			"aliases": [
+				"uml",
+				"rational rose",
+				"object-oriented design",
+				"object-oriented programming",
+				"object oriented programming",
+				"oop",
+				"ood",
+				"design patterns",
+				"software architecture",
+				"system design",
+				"systems design"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 20
+		},
+		{
+			"id": "php",
+			"name": "PHP",
+			"category": "web",
+			"aliases": [
+				"laravel",
+				"symfony"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 15
+		},
+		{
+			"id": "apis",
+			"name": "APIs & Data Formats",
+			"category": "web",
+			"aliases": [
+				"api",
+				"apis",
+				"rest api",
+				"rest apis",
+				"restful",
+				"restful apis",
+				"web services",
+				"json",
+				"xml",
+				"graphql"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 10
+		},
+		{
+			"id": "azure",
+			"name": "Microsoft Azure",
+			"category": "cloud",
+			"aliases": [
+				"azure",
+				"azure devops"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 18
+		},
+		{
+			"id": "gcp",
+			"name": "Google Cloud",
+			"category": "cloud",
+			"aliases": [
+				"gcp",
+				"google cloud platform"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 18
+		},
+		{
+			"id": "teamwork",
+			"name": "Teamwork & Collaboration",
+			"category": "business",
+			"aliases": [
+				"teamwork",
+				"collaboration",
+				"collaborating",
+				"collaborated",
+				"team environment",
+				"team player",
+				"cross-functional",
+				"cross functional"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 8
+		},
+		{
+			"id": "network-security",
+			"name": "Network Security",
+			"category": "security",
+			"aliases": [
+				"network security",
+				"firewalls",
+				"firewall",
+				"vpn",
+				"ids/ips",
+				"idps",
+				"intrusion detection",
+				"intrusion prevention",
+				"snort",
+				"suricata",
+				"palo alto",
+				"fortinet",
+				"fortigate",
+				"cisco asa",
+				"zero trust",
+				"packet analysis",
+				"wireshark",
+				"network segmentation"
+			],
+			"prerequisites": [
+				"networking"
+			],
+			"hoursPerLevel": 18
+		},
+		{
+			"id": "security-monitoring",
+			"name": "Security Monitoring (SIEM)",
+			"category": "security",
+			"aliases": [
+				"siem",
+				"splunk",
+				"qradar",
+				"arcsight",
+				"microsoft sentinel",
+				"azure sentinel",
+				"elastic security",
+				"security monitoring",
+				"log analysis",
+				"log management",
+				"security operations center",
+				"security operations",
+				"soc analyst"
+			],
+			"prerequisites": [
+				"networking"
+			],
+			"hoursPerLevel": 15,
+			"patterns": [
+				"\\bmonitor(?:ed|ing|s)?\\b[^.;]{0,40}\\b(?:network traffic|security alerts|alerts|logs|security events)\\b"
+			]
+		},
+		{
+			"id": "incident-response",
+			"name": "Incident Response",
+			"category": "security",
+			"aliases": [
+				"incident response",
+				"incident handling",
+				"security incidents",
+				"edr",
+				"crowdstrike",
+				"carbon black",
+				"sentinelone",
+				"microsoft defender",
+				"endpoint detection",
+				"malware analysis"
+			],
+			"prerequisites": [
+				"cybersecurity"
+			],
+			"hoursPerLevel": 20,
+			"patterns": [
+				"\\b(?:respond(?:ed|ing)?|investigat(?:ed|ing|e))\\b[^.;]{0,40}\\b(?:incidents?|breach(?:es)?|alerts|malware)\\b"
+			]
+		},
+		{
+			"id": "vulnerability-management",
+			"name": "Vulnerability Management",
+			"category": "security",
+			"aliases": [
+				"vulnerability management",
+				"vulnerability assessment",
+				"vulnerability assessments",
+				"vulnerability scanning",
+				"nessus",
+				"qualys",
+				"openvas",
+				"nmap",
+				"patch management",
+				"cvss",
+				"cve"
+			],
+			"prerequisites": [
+				"networking"
+			],
+			"hoursPerLevel": 15
+		},
+		{
+			"id": "penetration-testing",
+			"name": "Penetration Testing",
+			"category": "security",
+			"aliases": [
+				"penetration testing",
+				"penetration test",
+				"pen testing",
+				"pentesting",
+				"pentest",
+				"ethical hacking",
+				"red team",
+				"red teaming",
+				"metasploit",
+				"burp suite",
+				"kali linux",
+				"ceh",
+				"oscp",
+				"exploit development"
+			],
+			"prerequisites": [
+				"networking",
+				"linux"
+			],
+			"hoursPerLevel": 25
+		},
+		{
+			"id": "application-security",
+			"name": "Application Security",
+			"category": "security",
+			"aliases": [
+				"application security",
+				"appsec",
+				"owasp",
+				"owasp top 10",
+				"secure coding",
+				"sast",
+				"dast",
+				"web application security",
+				"secure software development"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 20
+		},
+		{
+			"id": "digital-forensics",
+			"name": "Digital Forensics",
+			"category": "security",
+			"aliases": [
+				"digital forensics",
+				"computer forensics",
+				"forensic analysis",
+				"encase",
+				"ftk",
+				"forensic toolkit",
+				"autopsy",
+				"volatility",
+				"sleuth kit",
+				"chain of custody",
+				"e-discovery",
+				"ediscovery"
+			],
+			"prerequisites": [
+				"cybersecurity"
+			],
+			"hoursPerLevel": 22
+		},
+		{
+			"id": "iam",
+			"name": "Identity & Access Management",
+			"category": "security",
+			"aliases": [
+				"identity and access management",
+				"identity & access management",
+				"iam",
+				"active directory",
+				"ldap",
+				"okta",
+				"single sign-on",
+				"sso",
+				"multi-factor authentication",
+				"multifactor authentication",
+				"mfa",
+				"privileged access management",
+				"cyberark",
+				"azure ad",
+				"entra id",
+				"access control"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 15
+		},
+		{
+			"id": "cryptography",
+			"name": "Cryptography & PKI",
+			"category": "security",
+			"aliases": [
+				"cryptography",
+				"encryption",
+				"pki",
+				"public key infrastructure",
+				"tls",
+				"ssl",
+				"ssl certificates",
+				"digital certificates",
+				"hashing"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 20
+		},
+		{
+			"id": "security-compliance",
+			"name": "Security Governance & Compliance",
+			"category": "security",
+			"aliases": [
+				"nist",
+				"nist csf",
+				"nist 800-53",
+				"iso 27001",
+				"iso/iec 27001",
+				"soc 2",
+				"pci dss",
+				"pci-dss",
+				"hipaa",
+				"gdpr",
+				"fisma",
+				"fedramp",
+				"cmmc",
+				"risk assessment",
+				"risk assessments",
+				"risk management framework",
+				"rmf",
+				"security policies",
+				"security policy",
+				"security controls",
+				"it audit",
+				"grc",
+				"governance, risk and compliance",
+				"governance risk and compliance",
+				"security compliance",
+				"compliance audits"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 18
+		},
+		{
+			"id": "cloud-security",
+			"name": "Cloud Security",
+			"category": "cloud",
+			"aliases": [
+				"cloud security",
+				"aws security",
+				"azure security",
+				"cspm",
+				"cloud security posture management",
+				"aws security hub",
+				"guardduty",
+				"prisma cloud",
+				"ccsp"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 18
+		},
+		{
+			"id": "threat-intelligence",
+			"name": "Threat Intelligence",
+			"category": "security",
+			"aliases": [
+				"threat intelligence",
+				"cyber threat intelligence",
+				"cti",
+				"mitre att&ck",
+				"mitre attack",
+				"threat hunting",
+				"indicators of compromise",
+				"ioc",
+				"iocs",
+				"osint",
+				"threat analysis"
+			],
+			"prerequisites": [
+				"cybersecurity"
+			],
+			"hoursPerLevel": 18
+		},
+		{
+			"id": "security-architecture",
+			"name": "Security Architecture",
+			"category": "security",
+			"aliases": [
+				"security architecture",
+				"security architect",
+				"defense in depth",
+				"secure network design",
+				"security design",
+				"zero trust architecture",
+				"threat modeling",
+				"threat modelling"
+			],
+			"prerequisites": [
+				"network-security"
+			],
+			"hoursPerLevel": 25
+		},
+		{
+			"id": "powershell",
+			"name": "PowerShell",
+			"category": "programming",
+			"aliases": [
+				"powershell",
+				"powershell scripting"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 12
+		},
+		{
+			"id": "windows-administration",
+			"name": "Windows Administration",
+			"category": "cloud",
+			"aliases": [
+				"windows server",
+				"windows administration",
+				"group policy",
+				"microsoft exchange",
+				"hyper-v",
+				"sccm",
+				"intune",
+				"windows 10",
+				"windows 11"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 12
+		},
+		{
+			"id": "troubleshooting",
+			"name": "Technical Troubleshooting",
+			"category": "business",
+			"aliases": [
+				"troubleshooting",
+				"troubleshoot",
+				"technical support",
+				"help desk",
+				"helpdesk",
+				"desktop support",
+				"it support",
+				"service desk",
+				"servicenow",
+				"comptia a+",
+				"a+ certification"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 8
+		},
+		{
+			"id": "problem-solving",
+			"name": "Problem Solving",
+			"category": "business",
+			"aliases": [
+				"problem solving",
+				"problem-solving",
+				"critical thinking",
+				"analytical skills",
+				"analytical thinking",
+				"root cause analysis"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 10
+		},
+		{
+			"id": "systems-analysis",
+			"name": "Systems Analysis",
+			"category": "business",
+			"aliases": [
+				"systems analysis",
+				"systems analyst",
+				"requirements analysis",
+				"requirements gathering",
+				"business requirements",
+				"systems evaluation"
+			],
+			"prerequisites": [],
+			"hoursPerLevel": 15
 		}
 	]
 }

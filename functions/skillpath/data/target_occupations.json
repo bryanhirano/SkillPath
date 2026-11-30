@@ -1,0 +1,141 @@
+{
+	"focus": {
+		"name": "Cybersecurity",
+		"categories": [
+			"security"
+		],
+		"message": "SkillPath focuses on cybersecurity jobs. Paste a cybersecurity job description, or choose a job from the list."
+	},
+	"maxRequirements": 10,
+	"occupations": [
+		{
+			"id": "information-security-analyst",
+			"title": "Information Security Analyst",
+			"onetCode": "15-1212.00",
+			"onetTitle": "Information Security Analysts",
+			"aliases": [
+				"security analyst",
+				"cybersecurity analyst",
+				"cyber security analyst",
+				"soc analyst",
+				"information security analyst"
+			]
+		},
+		{
+			"id": "information-security-engineer",
+			"title": "Information Security Engineer",
+			"onetCode": "15-1299.05",
+			"onetTitle": "Information Security Engineers",
+			"aliases": [
+				"security engineer",
+				"cybersecurity engineer",
+				"cyber security engineer"
+			]
+		},
+		{
+			"id": "penetration-tester",
+			"title": "Penetration Tester",
+			"onetCode": "15-1299.04",
+			"onetTitle": "Penetration Testers",
+			"aliases": [
+				"pentester",
+				"pen tester",
+				"ethical hacker",
+				"red team operator"
+			]
+		},
+		{
+			"id": "digital-forensics-analyst",
+			"title": "Digital Forensics Analyst",
+			"onetCode": "15-1299.06",
+			"onetTitle": "Digital Forensics Analysts",
+			"aliases": [
+				"forensic analyst",
+				"forensics analyst",
+				"forensic examiner",
+				"forensics examiner",
+				"computer forensics examiner"
+			]
+		},
+		{
+			"id": "security-manager",
+			"title": "Security Manager",
+			"onetCode": "11-3013.01",
+			"onetTitle": "Security Managers",
+			"aliases": [
+				"information security manager",
+				"cybersecurity manager",
+				"ciso",
+				"chief information security officer"
+			]
+		},
+		{
+			"id": "security-management-specialist",
+			"title": "Security Management Specialist",
+			"onetCode": "13-1199.07",
+			"onetTitle": "Security Management Specialists",
+			"aliases": [
+				"security specialist",
+				"security consultant",
+				"information security specialist"
+			]
+		},
+		{
+			"id": "network-architect",
+			"title": "Network Architect",
+			"onetCode": "15-1241.00",
+			"onetTitle": "Computer Network Architects",
+			"aliases": [
+				"network architect",
+				"computer network architect"
+			]
+		},
+		{
+			"id": "systems-administrator",
+			"title": "Network and Systems Administrator",
+			"onetCode": "15-1244.00",
+			"onetTitle": "Network and Computer Systems Administrators",
+			"aliases": [
+				"system administrator",
+				"systems administrator",
+				"sysadmin",
+				"network administrator"
+			]
+		},
+		{
+			"id": "network-support-specialist",
+			"title": "Network Support Specialist",
+			"onetCode": "15-1231.00",
+			"onetTitle": "Computer Network Support Specialists",
+			"aliases": [
+				"network technician",
+				"network support technician",
+				"it support specialist",
+				"help desk technician"
+			]
+		},
+		{
+			"id": "computer-systems-analyst",
+			"title": "Computer Systems Analyst",
+			"onetCode": "15-1211.00",
+			"onetTitle": "Computer Systems Analysts",
+			"aliases": [
+				"systems analyst",
+				"business systems analyst",
+				"it systems analyst"
+			]
+		},
+		{
+			"id": "systems-engineer-architect",
+			"title": "Systems Engineer / Architect",
+			"onetCode": "15-1299.08",
+			"onetTitle": "Computer Systems Engineers/Architects",
+			"aliases": [
+				"systems engineer",
+				"systems architect",
+				"solutions architect",
+				"cloud architect"
+			]
+		}
+	]
+}

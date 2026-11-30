@@ -10,8 +10,14 @@ Two complementary extractors feed one normalizer:
    catalog, and anything that cannot be mapped is returned as "unmapped" for
    the user to review instead of being silently dropped.
 
-The BERT tagger is optional: if transformers/torch are not installed or
-SKILLPATH_NER=off, extraction falls back to the taxonomy matcher alone.
+A third, lightweight source sits beside the alias matcher: per-skill phrase
+patterns from the catalog ("led a team of 5" -> Leadership) for skills that are
+described rather than named.
+
+The BERT tagger is on by default (transformers and torch are in
+requirements.txt). If they are missing, the models cannot be downloaded, or
+SKILLPATH_NER=off, extraction falls back to the taxonomy matcher alone and the
+response's "model" field says "taxonomy-only".
 """
 from __future__ import annotations
 
@@ -19,11 +25,10 @@ import difflib
 import logging
 import os
 import re
+import time
 from collections import defaultdict
 from dataclasses import dataclass, field
-from functools import lru_cache
 from typing import Protocol
-
 
 from .catalog import Catalog, normalize_text
 
@@ -35,6 +40,16 @@ DEFAULT_MODELS = (
 )
 BERT_MIN_SCORE = 0.55
 FUZZY_CUTOFF = 0.88
+PATTERN_CONFIDENCE = 0.75  # described skills are a weaker signal than a named one
+MODEL_CACHE_DIR = "/tmp/huggingface"  # the only reliably writable path on Cloud Functions
+
+# Words that are not a skill on their own; used to tidy the "unmapped" list.
+GENERIC_WORDS = frozenset(
+    "a an and the of in on for to with using or by at from as is are be "
+    "experience experienced skills skill knowledge ability abilities work working "
+    "team teams others company environment systems system software applications "
+    "application tools various new strong excellent good goals".split()
+)
 
 STRONG_CUES = re.compile(
     r"\b(expert|advanced|extensive|deep|architect(?:ed)?|led|lead|owned|designed|"
@@ -62,7 +77,7 @@ class Mention:
     skill_id: str
     text: str
     sentence: str
-    source: str          # "taxonomy" | "bert"
+    source: str          # "taxonomy" | "pattern" | "bert"
     confidence: float
 
 
@@ -111,109 +126,98 @@ class BertSpanTagger:  # pylint: disable=too-few-public-methods
     """Wraps one or more Hugging Face BIO token-classification models."""
 
     def __init__(self, model_ids: tuple[str, ...] = DEFAULT_MODELS, batch_size: int = 16):
-        # Optional, heavyweight dependency; load only if BERT tagging is enabled.
+        # Model files are downloaded on first use; keep them somewhere writable.
+        os.environ.setdefault("HF_HOME", MODEL_CACHE_DIR)
+        # Heavyweight dependency; imported only when BERT tagging is enabled.
         from transformers import pipeline  # pylint: disable=import-error,import-outside-toplevel
 
-        self.name = "+".join(m.rsplit("/", maxsplit=1)[-1] for m in model_ids)
         self.batch_size = batch_size
-        self._pipes = [
-            pipeline("token-classification", model=m, aggregation_strategy="none", device=-1)
-            for m in model_ids
-        ]
+        self._pipes = []
+        loaded = []
+        for model_id in model_ids:
+            try:
+                self._pipes.append(
+                    pipeline(
+                        "token-classification",
+                        model=model_id,
+                        aggregation_strategy="none",
+                        device=-1,
+                    )
+                )
+                loaded.append(model_id)
+            except Exception as exc:  # pylint: disable=broad-exception-caught
+                # One model failing to load should not disable the other.
+                log.warning("Could not load skill model %s: %s", model_id, exc)
+        if not self._pipes:
+            raise RuntimeError("No skill extraction model could be loaded.")
+        self.name = "+".join(m.rsplit("/", maxsplit=1)[-1] for m in loaded)
 
     def tag(self, sentences: list[str]) -> list[list[tuple[str, float]]]:
         """Return candidate skill spans and confidence scores per sentence."""
         results: list[list[tuple[str, float]]] = [[] for _ in sentences]
+        if not sentences:
+            return results
+        failures = 0
         for pipe in self._pipes:
-            outputs = pipe(sentences, batch_size=self.batch_size)
+            try:
+                outputs = pipe(sentences, batch_size=self.batch_size)
+            except Exception as exc:  # pylint: disable=broad-exception-caught
+                failures += 1
+                log.warning("A skill model failed on this text: %s", exc)
+                continue
             for i, (sentence, tokens) in enumerate(zip(sentences, outputs)):
                 results[i].extend(decode_bio(sentence, tokens))
+        if failures == len(self._pipes):
+            raise RuntimeError("Every skill extraction model failed.")
         return results
 
 
-
-
 def decode_bio(sentence: str, tokens: list[dict]) -> list[tuple[str, float]]:
-    """Combine BERT token predictions into complete skill phrases."""
-    results = []
-    current_start = None
-    current_end = None
-    current_scores = []
+    """Merge per-token B/I predictions into character spans.
 
-    def save_span():
-        if current_start is None or current_end is None:
-            return
-
-        phrase = sentence[current_start:current_end].strip(" ,.;:()")
-        if phrase:
-            confidence = sum(current_scores) / len(current_scores)
-            results.append((phrase, confidence))
-
-    for token in sorted(tokens, key=lambda t: t.get("start") or 0):
-        label = str(token.get("entity", "O")).upper().split("-", 1)[0]
-        start = token.get("start")
-        end = token.get("end")
-
+    Works with plain "B"/"I" labels (JobBERT) and "B-SKILL"/"I-SKILL" style labels.
+    Subword pieces ("##ing") always extend the current span.
+    """
+    spans: list[tuple[int, int, list[float]]] = []
+    for tok in tokens:
+        label = str(tok.get("entity", "O")).split("-", maxsplit=1)[0].upper()
+        if label not in ("B", "I"):
+            continue
+        start, end = tok.get("start"), tok.get("end")
         if start is None or end is None:
             continue
-
-        if not 0 <= start < end <= len(sentence):
-            continue
-
-        if label not in ("B", "I"):
-            save_span()
-            current_start = None
-            current_end = None
-            current_scores = []
-            continue
-
-        score = float(token.get("score", 0.0))
-
-        if current_start is None:
-            current_start = start
-            current_end = end
-            current_scores = [score]
-            continue
-
-        # Join subword tokens even when BERT incorrectly labels them B.
-        # Examples: S + ##QL = SQL, Re + ##act = React.
-        same_word = (
-            start == current_end
-            and (
-                str(token.get("word", "")).startswith("##")
-                or sentence[start:end] in ("+", "#")
-            )
-        )
-
-        if same_word:
-            current_end = end
-            current_scores.append(score)
-            continue
-
-        # Continue multiword phrases when BERT uses the I label.
-        gap = sentence[current_end:start]
-
-        if label == "I" and start >= current_end and not gap.strip():
-            current_end = end
-            current_scores.append(score)
-            continue
-
-        # Otherwise, start a new entity.
-        save_span()
-        current_start = start
-        current_end = end
-        current_scores = [score]
-
-    save_span()
-    return results
+        is_subword = str(tok.get("word", "")).startswith("##")
+        contiguous = bool(spans) and not sentence[spans[-1][1]:start].strip()
+        if spans and contiguous and (label == "I" or is_subword):
+            s, _, scores = spans[-1]
+            spans[-1] = (s, end, scores + [float(tok.get("score", 0))])
+        else:
+            spans.append((start, end, [float(tok.get("score", 0))]))
+    return [
+        (sentence[s:e].strip(" ,.;:()"), sum(sc) / len(sc))
+        for s, e, sc in spans
+        if sentence[s:e].strip(" ,.;:()")
+    ]
 
 
+TAGGER_RETRY_SECONDS = 300  # after a failed load, wait this long before trying again
+_tagger_state: dict = {"tagger": None, "failed_at": None}
 
 
-@lru_cache(maxsize=1)
 def get_default_tagger() -> SpanTagger | None:
-    """Load the BERT tagger once per warm instance; None if disabled or unavailable."""
+    """Return the BERT tagger, loading it once per warm instance.
+
+    Returns None when BERT is switched off (SKILLPATH_NER=off) or cannot be
+    loaded. A failed load is retried after TAGGER_RETRY_SECONDS rather than
+    remembered for the life of the instance, so one bad download at start-up
+    does not leave the instance on the taxonomy matcher for good.
+    """
     if os.environ.get("SKILLPATH_NER", "bert").lower() in ("off", "0", "false", "none"):
+        return None
+    if _tagger_state["tagger"] is not None:
+        return _tagger_state["tagger"]
+    failed_at = _tagger_state["failed_at"]
+    if failed_at is not None and time.monotonic() - failed_at < TAGGER_RETRY_SECONDS:
         return None
     models = tuple(
         model.strip()
@@ -221,104 +225,86 @@ def get_default_tagger() -> SpanTagger | None:
         if model.strip()
     )
     try:
-        return BertSpanTagger(models or DEFAULT_MODELS)
+        _tagger_state["tagger"] = BertSpanTagger(models or DEFAULT_MODELS)
+        _tagger_state["failed_at"] = None
     except Exception as exc:  # pylint: disable=broad-exception-caught
-        # Model loading can fail in several optional dependency and runtime paths.
-        # Keep the optional tagger fail-soft; taxonomy matching remains available.
+        # Missing packages, no network, out of memory: keep the taxonomy matcher working.
+        _tagger_state["failed_at"] = time.monotonic()
         log.warning("BERT skill tagger unavailable, using taxonomy matcher only: %s", exc)
-        return None
+    return _tagger_state["tagger"]
 
 
 # --------------------------------------------------------------- core pipeline
 
 
+BULLETS = " \t-*•·▪●–"
+LINE_END = re.compile(r"[.!?:;]$")
 
-def split_sentences(text: str) -> list[str]:
-    """Split resume text into bounded chunks without discarding content."""
-    pieces: list[str] = []
-    max_length = 400
 
-    for line in text.splitlines():
-        line = line.strip(" \t-*•·▪●–")
+def _join_wrapped_lines(text: str) -> list[str]:
+    """Undo hard line wraps so each piece is a whole sentence or list entry.
+
+    PDF text breaks lines at the page width, mid-sentence. A line continues the
+    previous one when that line has no closing punctuation and this one starts
+    in lower case, or the previous line ends with a comma. Bullets and blank
+    lines always start a new piece.
+    """
+    lines: list[str] = []
+    fresh = True  # the next line must start a new piece
+    for raw in text.splitlines():
+        stripped = raw.strip()
+        if not stripped:
+            fresh = True
+            continue
+        is_bullet = stripped[0] in "-*•·▪●–"
+        line = stripped.strip(BULLETS)
         if not line:
             continue
+        previous = lines[-1] if lines else ""
+        continues = (
+            not fresh
+            and not is_bullet
+            and previous
+            and not LINE_END.search(previous)
+            and (line[0].islower() or previous.endswith(","))
+        )
+        if continues:
+            lines[-1] = f"{previous} {line}"
+        else:
+            lines.append(line)
+        fresh = False
+    return lines
 
+
+def split_sentences(text: str) -> list[str]:
+    """Split text into bounded sentence fragments for skill extraction."""
+    pieces: list[str] = []
+    for line in _join_wrapped_lines(text):
         for part in re.split(r"(?<=[.!?;])\s+(?=[A-Z0-9])", line):
             part = part.strip()
-            if len(part) <= 1:
-                continue
-
-            while len(part) > max_length:
-                # Prefer splitting at a space rather than inside a word.
-                split_at = part.rfind(" ", 0, max_length + 1)
-
-                if split_at <= 0:
-                    # Handle unusually long strings without spaces.
-                    split_at = max_length
-
-                chunk = part[:split_at].strip()
-                if chunk:
-                    pieces.append(chunk)
-
-                part = part[split_at:].strip()
-
-            if part:
-                pieces.append(part)
-
+            if len(part) > 1:
+                pieces.append(part[:600])
     return pieces
 
 
-
-
 def normalize_span(span: str, catalog: Catalog) -> str | None:
-    """Map a BERT skill phrase to a catalog skill without unsafe partial matches."""
-
-    phrase = span.strip()
-    if not phrase:
-        return None
-
-    # 1. Prefer exact catalog matches.
-    exact = catalog.resolve_alias(phrase)
+    """Map a free-text skill phrase onto a catalog skill id."""
+    exact = catalog.resolve_alias(span)
     if exact:
         return exact
-
-    # 2. Allow a known skill followed by a generic description.
-    # Example: "Python programming" -> "Python"
-    generic_suffixes = (
-        " programming",
-        " development",
-        " experience",
-        " skills",
-        " proficiency",
-        " knowledge",
-        " expertise",
+    match = catalog.alias_pattern.search(span)
+    if match:
+        return catalog.resolve_alias(match.group(0))
+    for pattern, skill_id in catalog.phrase_patterns:
+        if pattern.search(span):
+            return skill_id
+    close = difflib.get_close_matches(
+        normalize_text(span),
+        list(catalog.alias_index),
+        n=1,
+        cutoff=FUZZY_CUTOFF,
     )
-
-    normalized = normalize_text(phrase)
-
-    for suffix in generic_suffixes:
-        if normalized.endswith(suffix):
-            base = normalized[:-len(suffix)].strip()
-            if base:
-                skill_id = catalog.resolve_alias(base)
-                if skill_id:
-                    return skill_id
-
-    # 3. Allow minor spelling variations, but not different technologies.
-    # Avoid fuzzy matching short names like SQL, Java, C++, or C#.
-    if len(normalized) >= 8:
-        close = difflib.get_close_matches(
-            normalized,
-            list(catalog.alias_index),
-            n=1,
-            cutoff=0.94,
-        )
-
-        if close:
-            return catalog.alias_index[close[0]]
-
-    # 4. Keep unknown skills unmapped for review.
-    return None
+    return catalog.alias_index[close[0]] if close else None
 
 
 def find_mentions(
@@ -333,6 +319,10 @@ def find_mentions(
             sid = catalog.resolve_alias(m.group(0))
             if sid:
                 mentions.append(Mention(sid, m.group(0), sentence, "taxonomy", 0.9))
+        for pattern, sid in catalog.phrase_patterns:
+            m = pattern.search(sentence)
+            if m:
+                mentions.append(Mention(sid, m.group(0), sentence, "pattern", PATTERN_CONFIDENCE))
 
     if tagger is not None:
         try:
@@ -348,9 +338,24 @@ def find_mentions(
                 sid = normalize_span(span, catalog)
                 if sid:
                     mentions.append(Mention(sid, span, sentence, "bert", 0.6 + 0.35 * score))
-                elif 2 < len(span) <= 60:
+                elif is_useful_phrase(span):
                     unmapped[normalize_text(span)] += 1
     return mentions, unmapped
+
+
+def is_useful_phrase(span: str) -> bool:
+    """Whether a model-tagged phrase is worth showing as a possible skill.
+
+    Drops fragments, numbers and phrases made only of generic words
+    ("experience", "team"), which the taggers produce fairly often.
+    """
+    text = normalize_text(span)
+    words = re.findall(r"[a-z0-9+#.]+", text)
+    if not 3 <= len(text) <= 60 or not 1 <= len(words) <= 6:
+        return False
+    if not re.search(r"[a-z]", text):
+        return False
+    return any(w not in GENERIC_WORDS and len(w) > 1 for w in words)
 
 
 LEVEL_NAMES = {1: "Awareness", 2: "Beginner", 3: "Intermediate", 4: "Advanced", 5: "Expert"}
@@ -358,65 +363,6 @@ LEVEL_NAMES = {1: "Awareness", 2: "Beginner", 3: "Intermediate", 4: "Advanced", 
 
 def _lvl(level: int) -> str:
     return f"{LEVEL_NAMES[level]} ({level})"
-
-
-def _nearby_years(mentions: list[tuple[str, str]]) -> list[tuple[int, str]]:
-    """Find experience durations stated close to each mentioned skill."""
-    years = []
-    for sentence, text in mentions:
-        pos = sentence.lower().find(text.lower())
-        for match in YEARS.finditer(sentence):
-            near_start = abs(match.end() - pos) <= YEARS_WINDOW
-            near_end = abs(match.start() - (pos + len(text))) <= YEARS_WINDOW
-            if pos >= 0 and (near_start or near_end):
-                years.append((int(match.group(1)), match.group(0).strip()))
-    return years
-
-
-def _apply_year_adjustment(
-    level: int, years: list[tuple[int, str]], reasons: list[str]
-) -> int:
-    """Apply the proficiency floor implied by the strongest nearby duration."""
-    if not years:
-        return level
-
-    years_count, phrase = max(years)
-    floor = 2 if years_count < 1 else 3 if years_count <= 2 else 4 if years_count <= 5 else 5
-    if floor > level:
-        reasons.append(f"\u201c{phrase}\u201d stated next to it: raised to {_lvl(floor)}.")
-        return floor
-
-    reasons.append(
-        f"\u201c{phrase}\u201d stated next to it: supports {_lvl(floor)}, "
-        "no change."
-    )
-    return level
-
-
-def _apply_cue_adjustments(level: int, sentences: list[str], reasons: list[str]) -> int:
-    """Adjust proficiency for strong or beginner wording."""
-    strong = next((m.group(0) for s in sentences if (m := STRONG_CUES.search(s))), None)
-    if strong:
-        new_level = min(5, level + 1)
-        reasons.append(
-            f"Strong wording (\u201c{strong}\u201d): +1 to {_lvl(new_level)}."
-            if new_level > level
-            else f"Strong wording (\u201c{strong}\u201d): already at the maximum."
-        )
-        level = new_level
-
-    if sentences and all(WEAK_CUES.search(s) for s in sentences):
-        weak = WEAK_CUES.search(sentences[0]).group(0)
-        if level > 2:
-            reasons.append(
-                f"Only described with beginner wording (\u201c{weak}\u201d): "
-                f"capped at {_lvl(2)}."
-            )
-        else:
-            reasons.append(f"Beginner wording (\u201c{weak}\u201d) keeps it at {_lvl(level)}.")
-        level = min(level, 2)
-
-    return level
 
 
 def explain_level(mentions: list[tuple[str, str]]) -> tuple[int, list[str]]:
@@ -436,9 +382,57 @@ def explain_level(mentions: list[tuple[str, str]]) -> tuple[int, list[str]]:
         + ("" if n >= 3 else f" 3 or more mentions would start at {_lvl(3)}.")
     ]
 
-    years = _nearby_years(unique)
-    level = _apply_year_adjustment(level, years, reasons)
-    level = _apply_cue_adjustments(level, sentences, reasons)
+    years: list[tuple[int, str]] = []
+    for sentence, text in unique:
+        pos = sentence.lower().find(text.lower())
+        for m in YEARS.finditer(sentence):
+            near_start = abs(m.end() - pos) <= YEARS_WINDOW
+            near_end = abs(m.start() - (pos + len(text))) <= YEARS_WINDOW
+            if pos >= 0 and (near_start or near_end):
+                years.append((int(m.group(1)), m.group(0).strip()))
+    if years:
+        y, phrase = max(years)
+        floor = 2 if y < 1 else 3 if y <= 2 else 4 if y <= 5 else 5
+        if floor > level:
+            reasons.append(f"\u201c{phrase}\u201d stated next to it: raised to {_lvl(floor)}.")
+            level = floor
+        else:
+            reasons.append(
+                f"\u201c{phrase}\u201d stated next to it: supports {_lvl(floor)}, "
+                "no change."
+            )
+
+    # Look for wording cues around the skill, not inside its own name: the
+    # "Basic" in "Visual Basic" or the "led" that matched Leadership is not a cue.
+    context = dict.fromkeys(sentences, "")
+    for sentence in sentences:
+        rest = sentence
+        for other, text in unique:
+            if other == sentence and text:
+                rest = re.sub(re.escape(text), " ", rest, flags=re.I)
+        context[sentence] = rest
+    around = list(context.values())
+
+    strong = next((m.group(0) for s in around if (m := STRONG_CUES.search(s))), None)
+    if strong:
+        new = min(5, level + 1)
+        reasons.append(
+            f"Strong wording (\u201c{strong}\u201d): +1 to {_lvl(new)}."
+            if new > level
+            else f"Strong wording (\u201c{strong}\u201d): already at the maximum."
+        )
+        level = new
+
+    if around and all(WEAK_CUES.search(s) for s in around):
+        weak = WEAK_CUES.search(around[0]).group(0)
+        if level > 2:
+            reasons.append(
+                f"Only described with beginner wording (\u201c{weak}\u201d): "
+                f"capped at {_lvl(2)}."
+            )
+        else:
+            reasons.append(f"Beginner wording (\u201c{weak}\u201d) keeps it at {_lvl(level)}.")
+        level = min(level, 2)
 
     return max(1, min(5, level)), reasons
 
@@ -496,8 +490,8 @@ def extract_skills(text: str, catalog: Catalog, tagger: SpanTagger | None = None
         sources = sorted({m.source for m in ms})
         level, reasons = explain_level(pairs)
         confidence = max(m.confidence for m in ms)
-        if len(sources) > 1:
-            confidence = min(0.99, confidence + 0.05)  # both extractors agree
+        if "bert" in sources and len(sources) > 1:
+            confidence = min(0.99, confidence + 0.05)  # the model and the catalog agree
         skills.append(
             ExtractedSkill(
                 skill_id=sid,

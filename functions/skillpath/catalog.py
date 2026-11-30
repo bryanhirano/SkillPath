@@ -34,6 +34,9 @@ class Skill:
     aliases: tuple[str, ...]
     prerequisites: tuple[str, ...]
     hours_per_level: float
+    # Regular expressions for skills that are described rather than named,
+    # e.g. "led a team of 5" for Leadership. Matched case-insensitively.
+    patterns: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -54,6 +57,8 @@ class Role:
     onet_code: str | None
     onet_title: str | None
     requirements: tuple[Requirement, ...]
+    # Other job titles that mean this role in a resume ("SOC analyst").
+    aliases: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -80,8 +85,13 @@ class Catalog:
     skills: dict[str, Skill]
     roles: dict[str, Role]
     resources: list[Resource]
+    # Which jobs the app is about, from roles.json, e.g.
+    # {"name": "Cybersecurity", "categories": ["security"], "message": "..."}.
+    # None means any job description is accepted.
+    focus: dict | None = None
     _alias_index: dict[str, str] = field(default_factory=dict, repr=False)
     _alias_pattern: re.Pattern | None = field(default=None, repr=False)
+    _phrase_patterns: list[tuple[re.Pattern, str]] = field(default_factory=list, repr=False)
 
     def __post_init__(self) -> None:
         """Build lookup indexes from each skill's name and aliases."""
@@ -93,11 +103,25 @@ class Catalog:
         body = "|".join(re.escape(a) for a in aliases)
         # Custom boundaries: aliases may contain punctuation ("ci/cd", "node.js", "security+").
         self._alias_pattern = re.compile(rf"(?<![\w+#])(?:{body})(?![\w+#]|\.\w)", re.IGNORECASE)
+        for skill in self.skills.values():
+            for pattern in skill.patterns:
+                try:
+                    compiled = re.compile(pattern, re.IGNORECASE)
+                except re.error as exc:
+                    raise ValueError(
+                        f"Skill {skill.id} has an invalid pattern {pattern!r}: {exc}"
+                    ) from exc
+                self._phrase_patterns.append((compiled, skill.id))
 
     @property
     def alias_index(self) -> dict[str, str]:
         """Return the normalized alias-to-skill index."""
         return self._alias_index
+
+    @property
+    def phrase_patterns(self) -> list[tuple[re.Pattern, str]]:
+        """Return (compiled pattern, skill id) pairs for described skills."""
+        return self._phrase_patterns
 
     @property
     def alias_pattern(self) -> re.Pattern:
@@ -140,6 +164,7 @@ class Catalog:
     def to_public(self) -> dict:
         """Return the catalog data exposed to clients."""
         return {
+            "focus": self.focus,
             "categories": self.categories,
             "levels": LEVEL_LABELS,
             "skills": self.public_skills(),
@@ -172,6 +197,7 @@ def load_catalog() -> Catalog:
             aliases=tuple(s.get("aliases", [])),
             prerequisites=tuple(s.get("prerequisites", [])),
             hours_per_level=float(s.get("hoursPerLevel", 15)),
+            patterns=tuple(s.get("patterns", [])),
         )
         for s in skills_doc["skills"]
     }
@@ -185,6 +211,7 @@ def load_catalog() -> Catalog:
                 Requirement(q["skillId"], int(q["level"]), int(q["importance"]))
                 for q in r["requirements"]
             ),
+            aliases=tuple(r.get("aliases", [])),
         )
         for r in roles_doc["roles"]
     }
@@ -203,7 +230,9 @@ def load_catalog() -> Catalog:
         )
         for x in resources_doc["resources"]
     ]
-    catalog = Catalog(skills_doc["categories"], skills, roles, resources)
+    catalog = Catalog(
+        skills_doc["categories"], skills, roles, resources, focus=roles_doc.get("focus")
+    )
     validate_catalog(catalog)
     return catalog
 
@@ -220,6 +249,10 @@ def validate_catalog(catalog: Catalog) -> None:
         for q in role.requirements:
             if q.skill_id not in catalog.skills:
                 raise ValueError(f"Role {role.id} requires unknown skill {q.skill_id}")
+    focus = catalog.focus or {}
+    for category in focus.get("categories", []):
+        if category not in catalog.categories:
+            raise ValueError(f"Focus category {category} is not a skill category")
     for res in catalog.resources:
         for s in res.skills:
             if s not in catalog.skills:
