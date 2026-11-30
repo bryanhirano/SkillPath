@@ -59,29 +59,32 @@ class WorkActivity:
 
 @dataclass(slots=True)
 class Skill:
-    """A skill, its description, and its O*NET importance score."""
+    """A skill, its description, and its O*NET importance score (None if not rated)."""
 
     name: str
     description: str
-    importance: int
+    importance: int | None
 
 
 @dataclass(slots=True)
 class Knowledge:
-    """A knowledge area, its description, and its O*NET importance score."""
+    """A knowledge area, its description, and its O*NET importance score (None if not rated)."""
 
     name: str
     description: str
-    importance: int
+    importance: int | None
 
 
 @dataclass(slots=True)
 class Task:
-    """An occupation task with its importance and category."""
+    """An occupation task with its importance and category.
+
+    API v2 returns both only "when available", so either may be None.
+    """
 
     title: str
-    importance: int
-    category: str
+    importance: int | None
+    category: str | None
 
 
 @dataclass(slots=True)
@@ -163,6 +166,30 @@ def _required_integer(item: dict, key: str, section: str) -> int:
     return value
 
 
+def _optional_integer(item: dict, key: str, section: str) -> int | None:
+    """Return an optional integer field: None when absent, an error when malformed.
+
+    API v2 marks importance as optional ("when available") for tasks, skills,
+    knowledge and work activities.
+    """
+    value = item.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"Unexpected O*NET item in {section}: '{key}' must be a number")
+    return round(value)
+
+
+def _optional_string(item: dict, key: str, section: str) -> str | None:
+    """Return an optional string field: None when absent, an error when malformed."""
+    value = item.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError(f"Unexpected O*NET item in {section}: '{key}' must be text")
+    return value
+
+
 def _normalize_education(response: dict) -> list[EducationEntry]:
     """Convert O*NET education records to typed entries."""
     return [
@@ -190,7 +217,7 @@ def _normalize_skills(response: dict) -> list[Skill]:
         Skill(
             name=_required_string(item, "name", "skills"),
             description=_required_string(item, "description", "skills"),
-            importance=_required_integer(item, "importance", "skills"),
+            importance=_optional_integer(item, "importance", "skills"),
         )
         for item in _section_items(response, "skills")
     ]
@@ -202,7 +229,7 @@ def _normalize_knowledge(response: dict) -> list[Knowledge]:
         Knowledge(
             name=_required_string(item, "name", "knowledge"),
             description=_required_string(item, "description", "knowledge"),
-            importance=_required_integer(item, "importance", "knowledge"),
+            importance=_optional_integer(item, "importance", "knowledge"),
         )
         for item in _section_items(response, "knowledge")
     ]
@@ -213,8 +240,8 @@ def _normalize_tasks(response: dict) -> list[Task]:
     return [
         Task(
             title=_required_string(item, "title", "tasks"),
-            importance=_required_integer(item, "importance", "tasks"),
-            category=_required_string(item, "category", "tasks"),
+            importance=_optional_integer(item, "importance", "tasks"),
+            category=_optional_string(item, "category", "tasks"),
         )
         for item in _section_items(response, "tasks")
     ]

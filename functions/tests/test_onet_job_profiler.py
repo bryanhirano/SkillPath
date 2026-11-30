@@ -1,5 +1,3 @@
-"""Tests for O*NET occupation profile normalization."""
-
 import json
 import unittest
 from dataclasses import asdict
@@ -20,10 +18,7 @@ from skillpath.onet_job_profiler import (
 
 
 class GetOccupationProfileTests(unittest.TestCase):
-    """Test retrieval and normalization of occupation profile sections."""
-
     def test_returns_flattened_profile_sections(self) -> None:
-        """Normalize API responses into flat, serializable profile objects."""
         responses = [
             {
                 "response": [
@@ -144,6 +139,44 @@ class GetOccupationProfileTests(unittest.TestCase):
                 *PROFILE_SECTIONS,
             },
         )
+
+
+
+class OptionalFieldTests(unittest.TestCase):
+    """API v2 returns importance and task category only "when available"."""
+
+    def profile_with(self, tasks, skills):
+        responses = [
+            {"response": []},
+            {"activity": []},
+            {"element": skills},
+            {"element": [{"name": "Telecommunications", "description": "d"}]},
+            {"task": tasks},
+            {"category": []},
+        ]
+        engine = JobEngine(api_key="test-key")
+        with (
+            patch.object(engine, "_get_occupation_title", return_value="Information Security Analysts"),
+            patch.object(engine, "_get_section", side_effect=responses),
+        ):
+            return engine.get_occupation_profile("15-1212.00")
+
+    def test_missing_importance_and_category_are_none(self):
+        profile = self.profile_with(
+            tasks=[
+                {"id": "1", "title": "Monitor networks for security breaches.", "importance": 92, "category": "Core"},
+                {"id": "2", "title": "Develop plans to safeguard files."},
+            ],
+            skills=[{"name": "Critical Thinking", "description": "d"}],
+        )
+        self.assertEqual(profile.tasks[0], Task("Monitor networks for security breaches.", 92, "Core"))
+        self.assertEqual(profile.tasks[1], Task("Develop plans to safeguard files.", None, None))
+        self.assertIsNone(profile.skills[0].importance)
+        self.assertIsNone(profile.knowledge[0].importance)
+
+    def test_malformed_importance_is_still_rejected(self):
+        with self.assertRaises(ValueError):
+            self.profile_with(tasks=[{"id": "1", "title": "t", "importance": "high"}], skills=[])
 
 
 if __name__ == "__main__":

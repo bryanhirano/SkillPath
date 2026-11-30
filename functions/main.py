@@ -14,6 +14,8 @@ from google.api_core.exceptions import NotFound
 from pypdf import PdfReader
 
 from skillpath.catalog import load_catalog
+from skillpath.education import detect_education
+from skillpath.occupations import detect_occupations
 from skillpath.extraction import (
     apply_level_overrides,
     extract_skills,
@@ -425,17 +427,7 @@ def _analyze_resume_text(file_name: str, resume_text: str) -> dict:
         if any(contains_keyword(keyword) for keyword in keywords)
     ]
 
-    education_patterns = {
-        "Doctorate": r"\b(ph\.?d\.?|doctorate|doctoral degree)\b",
-        "Master's Degree": r"\b(m\.?b\.?a\.?|master'?s|m\.?s\.?|m\.?a\.?)\b",
-        "Bachelor's Degree": r"\b(b\.?s\.?|b\.?a\.?|bachelor'?s)\b",
-        "Associate Degree": r"\b(a\.?s\.?|a\.?a\.?|associate'?s)\b",
-    }
-    education = [
-        degree
-        for degree, pattern in education_patterns.items()
-        if re.search(pattern, resume_text, re.IGNORECASE)
-    ]
+    education = detect_education(resume_text)
 
     experience_match = re.search(
         r"\b(\d{1,2})\s*\+?\s*years?\s+(?:of\s+)?experience\b",
@@ -446,21 +438,8 @@ def _analyze_resume_text(file_name: str, resume_text: str) -> dict:
         int(experience_match.group(1)) if experience_match else None
     )
 
-    occupation_keywords = {
-        "Bookkeeper": ["bookkeeper", "bookkeeping"],
-        "Accountant": ["accountant"],
-        "Administrative Assistant": ["administrative assistant"],
-        "Financial Analyst": ["financial analyst"],
-        "Software Developer": ["software developer"],
-        "Project Manager": ["project manager"],
-        "Data Analyst": ["data analyst"],
-        "Cybersecurity Analyst": ["cybersecurity analyst"],
-    }
-    possible_occupations = [
-        occupation
-        for occupation, keywords in occupation_keywords.items()
-        if any(contains_keyword(keyword) for keyword in keywords)
-    ]
+    # Target jobs from roles.json (their titles and aliases) mentioned in the resume.
+    possible_occupations = detect_occupations(resume_text, load_catalog())
 
     return {
         "status": "success",

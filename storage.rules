@@ -1,16 +1,19 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
-    // Resumes are private to their owner. The client can upload and delete,
-    // never read back: only the Cloud Function (admin SDK) reads them.
-    match /resumes/{uid}/{fileName} {
-      allow create: if request.auth != null
+    // One resume per user, stored as `resume/{uid}` (no extension), which is
+    // the path the web app uploads to and functions/main.py reads.
+    // The client can upload, replace and delete its own resume but never read
+    // it back: only the Cloud Functions (Admin SDK) read resumes.
+    match /resume/{uid} {
+      allow create, update: if request.auth != null
                     && request.auth.uid == uid
+                    && request.resource.size > 0
                     && request.resource.size < 5 * 1024 * 1024
                     && request.resource.contentType.matches(
-                         'application/pdf|text/plain|application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+                         'application/pdf|application/vnd[.]openxmlformats-officedocument[.]wordprocessingml[.]document');
       allow delete: if request.auth != null && request.auth.uid == uid;
-      allow read, update: if false;
+      allow read: if false;
     }
     match /{allPaths=**} {
       allow read, write: if false;

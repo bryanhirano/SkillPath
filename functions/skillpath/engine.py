@@ -9,20 +9,29 @@ from datetime import datetime, timezone
 
 from .catalog import Catalog
 from .extraction import SpanTagger
-from .gap import InputError, analyze_gaps, resolve_target, sanitize_levels
+from .gap import InputError, TargetProfile, analyze_gaps, resolve_target, sanitize_levels
 from .pathway import Preferences, build_pathway, suggest_electives
 
 ENGINE_VERSION = "0.1.0"
 
 
-def analyze(payload: dict, catalog: Catalog, tagger: SpanTagger | None = None) -> dict:
-    """payload = {skills, target: {roleId} | {title, jobDescription}, preferences, currentRole?}"""
+def analyze(
+    payload: dict,
+    catalog: Catalog,
+    tagger: SpanTagger | None = None,
+    target_profile: TargetProfile | None = None,
+) -> dict:
+    """payload = {skills, target: {roleId} | {title, jobDescription}, preferences, currentRole?}
+
+    Pass ``target_profile`` when the target was already resolved, so a pasted
+    job description is not read a second time.
+    """
     if not isinstance(payload, dict):
         raise InputError("Request body must be an object.")
     levels = sanitize_levels(payload.get("skills", []), catalog)
     if not levels:
         raise InputError("Add at least one skill before generating a pathway.")
-    target = resolve_target(payload.get("target") or {}, catalog, tagger)
+    target = target_profile or resolve_target(payload.get("target") or {}, catalog, tagger)
     prefs = Preferences.from_dict(payload.get("preferences"), catalog.categories)
 
     gaps = analyze_gaps(levels, target, catalog, prefs.interests)

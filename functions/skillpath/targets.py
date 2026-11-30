@@ -9,7 +9,7 @@ from typing import Callable
 from .catalog import Catalog
 from .engine import analyze
 from .extraction import SpanTagger
-from .gap import InputError, resolve_target, sanitize_levels
+from .gap import InputError, TargetProfile, resolve_target, sanitize_levels
 
 MAX_JD_CHARS = 20_000
 
@@ -50,6 +50,25 @@ def clean_target(raw) -> dict:
     }
 
 
+def check_focus(profile: TargetProfile, catalog: Catalog) -> None:
+    """Reject a pasted job description that is outside the app's focus.
+
+    With a focus such as {"categories": ["security"]}, at least one of the
+    job's required skills must be in one of those categories. Catalog roles
+    always pass: they are the focus jobs. No focus set: everything passes.
+    """
+    focus = catalog.focus or {}
+    categories = set(focus.get("categories", []))
+    if not profile.custom or not categories:
+        return
+    if any(catalog.skills[q.skill_id].category in categories for q in profile.requirements):
+        return
+    raise InputError(
+        focus.get("message")
+        or f"SkillPath focuses on {focus.get('name', 'specific')} jobs. Choose a job from the list."
+    )
+
+
 def select_target(
     payload: dict,
     catalog: Catalog,
@@ -68,12 +87,14 @@ def select_target(
     target = clean_target(payload.get("target"))
     tagger = tagger_factory() if "jobDescription" in target else None
 
+    # Resolve once: rejects an unknown role, an unusable job description, or
+    # one outside the app's focus before anything is saved or analyzed.
+    profile = resolve_target(target, catalog, tagger)
+    check_focus(profile, catalog)
+    stored = {**target, "resolvedTitle": profile.title, "custom": profile.custom}
+
     levels = sanitize_levels(payload.get("skills") or [], catalog)
     if not levels:
-        # No skills yet: still validate, so an unknown role or unusable job
-        # description is rejected before it is saved.
-        profile = resolve_target(target, catalog, tagger)
-        stored = {**target, "resolvedTitle": profile.title, "custom": profile.custom}
         return {"target": stored, "analysis": None}
 
     analysis = analyze(
@@ -85,10 +106,6 @@ def select_target(
         },
         catalog,
         tagger,
+        target_profile=profile,
     )
-    stored = {
-        **target,
-        "resolvedTitle": analysis["target"]["title"],
-        "custom": analysis["target"]["custom"],
-    }
     return {"target": stored, "analysis": analysis}
