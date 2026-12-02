@@ -14,6 +14,7 @@ from google.api_core.exceptions import NotFound
 from pypdf import PdfReader
 
 from skillpath.catalog import load_catalog
+from skillpath.education import extract_education
 from skillpath.extraction import (
     apply_level_overrides,
     extract_skills,
@@ -421,16 +422,17 @@ def _analyze_resume_text(file_name: str, resume_text: str) -> dict:
         if any(contains_keyword(keyword) for keyword in keywords)
     ]
 
-    education_patterns = {
-        "Doctorate": r"\b(ph\.?d\.?|doctorate|doctoral degree)\b",
-        "Master's Degree": r"\b(m\.?b\.?a\.?|master'?s|m\.?s\.?|m\.?a\.?)\b",
-        "Bachelor's Degree": r"\b(b\.?s\.?|b\.?a\.?|bachelor'?s)\b",
-        "Associate Degree": r"\b(a\.?s\.?|a\.?a\.?|associate'?s)\b",
+    education_details = extract_education(resume_text)
+    education_labels = {
+        "doctorate": "Doctorate",
+        "master": "Master's Degree",
+        "bachelor": "Bachelor's Degree",
+        "associate": "Associate Degree",
     }
     education = [
-        degree
-        for degree, pattern in education_patterns.items()
-        if re.search(pattern, resume_text, re.IGNORECASE)
+        label
+        for level, label in education_labels.items()
+        if any(detail["degree_level"] == level for detail in education_details)
     ]
 
     experience_match = re.search(
@@ -464,6 +466,7 @@ def _analyze_resume_text(file_name: str, resume_text: str) -> dict:
         "fileName": file_name,
         "skills": identified_skills,
         "education": education,
+        "educationDetails": education_details,
         "yearsExperience": years_experience,
         "possibleOccupations": possible_occupations,
         "skillsCount": len(identified_skills),
