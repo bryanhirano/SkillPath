@@ -121,6 +121,7 @@ def _descendants(nodes: dict[str, Node]) -> dict[str, set[str]]:
     memo: dict[str, set[str]] = {}
 
     def walk(sid: str) -> set[str]:
+        """All steps that depend on ``sid``, directly or indirectly (memoized)."""
         if sid not in memo:
             out: set[str] = set()
             for c in children[sid]:
@@ -225,8 +226,9 @@ def practice_project(skill_id: str, to_level: int, hours: float, catalog: Catalo
     }
 
 
-# pylint: disable=too-many-locals
-def build_pathway(
+# Each step needs the running levels, the clock and the reason text together,
+# so the loop keeps them in one place.
+def build_pathway(  # pylint: disable=too-many-locals
     levels: dict[str, int], target: TargetProfile, catalog: Catalog, prefs: Preferences
 ) -> dict:
     """Build ordered learning steps, milestones, and readiness projections."""
@@ -319,6 +321,10 @@ def build_pathway(
 
 
 def _milestones(steps: list[dict], projection: list[dict]) -> list[dict]:
+    """Group the ordered steps into up to three phases of similar total hours.
+
+    Each phase ends with the readiness the learner reaches after its last step.
+    """
     if not steps:
         return []
     total = sum(s["hours"] for s in steps)

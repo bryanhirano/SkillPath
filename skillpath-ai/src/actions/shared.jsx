@@ -12,14 +12,17 @@ export function handleInitialData(uid) {
 		// or someone else has logged in.
 		const stillLoggedIn = () => getState().authedUser === uid;
 
-		const profile = getInfo(uid)
+		// The profile lives at users/{uid}; the database rules deny reads
+		// anywhere else.
+		const profile = getInfo(`users/${uid}`)
 			.then((user) => {
 				if (stillLoggedIn()) dispatch(receiveUser(user));
 			})
-			
+			.catch((error) => console.error("Could not load the profile:", error));
+
 		const appData = Promise.resolve()
 			.then(() => getInitialData(uid))
-			
+			.catch((error) => console.error("Could not load app data:", error));
 
 		return Promise.all([profile, appData]).then(() => {
 			if (stillLoggedIn()) {

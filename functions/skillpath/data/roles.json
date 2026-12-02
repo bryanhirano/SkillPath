@@ -1,60 +1,590 @@
 {
+	"focus": {
+		"name": "Cybersecurity",
+		"categories": [
+			"security"
+		],
+		"message": "SkillPath focuses on cybersecurity jobs. Paste a cybersecurity job description, or choose a job from the list."
+	},
+	"source": {
+		"name": "Seed estimates",
+		"note": "Hand-set starting values for the O*NET occupations in target_occupations.json. Replace them with O*NET data: cd functions && python scripts/build_roles_from_onet.py"
+	},
 	"roles": [
 		{
-			"id": "bookkeeper",
-			"title": "Bookkeeper",
-			"onetCode": "43-3031.00",
-			"onetTitle": "Bookkeeping, Accounting, and Auditing Clerks",
+			"id": "information-security-analyst",
+			"title": "Information Security Analyst",
+			"onetCode": "15-1212.00",
+			"onetTitle": "Information Security Analysts",
+			"aliases": [
+				"security analyst",
+				"cybersecurity analyst",
+				"cyber security analyst",
+				"soc analyst",
+				"information security analyst"
+			],
 			"requirements": [
-				{ "skillId": "bookkeeping", "level": 4, "importance": 5 },
-				{ "skillId": "quickbooks", "level": 3, "importance": 4 },
-				{ "skillId": "excel", "level": 3, "importance": 4 },
-				{ "skillId": "payroll", "level": 3, "importance": 3 },
-				{ "skillId": "data-entry", "level": 3, "importance": 3 },
-				{ "skillId": "communication", "level": 2, "importance": 2 }
+				{
+					"skillId": "cybersecurity",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "network-security",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "security-monitoring",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "incident-response",
+					"level": 4,
+					"importance": 4
+				},
+				{
+					"skillId": "networking",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "vulnerability-management",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "communication",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "linux",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "security-compliance",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "python",
+					"level": 2,
+					"importance": 3
+				}
 			]
 		},
 		{
-			"id": "accountant",
-			"title": "Accountant",
-			"onetCode": "13-2011.00",
-			"onetTitle": "Accountants and Auditors",
+			"id": "information-security-engineer",
+			"title": "Information Security Engineer",
+			"onetCode": "15-1299.05",
+			"onetTitle": "Information Security Engineers",
+			"aliases": [
+				"security engineer",
+				"cybersecurity engineer",
+				"cyber security engineer"
+			],
 			"requirements": [
-				{ "skillId": "accounting", "level": 4, "importance": 5 },
-				{ "skillId": "excel", "level": 4, "importance": 4 },
-				{ "skillId": "financial-analysis", "level": 3, "importance": 4 },
-				{ "skillId": "budgeting", "level": 3, "importance": 3 },
-				{ "skillId": "quickbooks", "level": 2, "importance": 2 },
-				{ "skillId": "communication", "level": 3, "importance": 3 }
+				{
+					"skillId": "network-security",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "security-architecture",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "cybersecurity",
+					"level": 4,
+					"importance": 4
+				},
+				{
+					"skillId": "cloud-security",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "cryptography",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "iam",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "communication",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "linux",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "python",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "vulnerability-management",
+					"level": 3,
+					"importance": 3
+				}
 			]
 		},
 		{
-			"id": "administrative-assistant",
-			"title": "Administrative Assistant",
-			"onetCode": "43-6014.00",
-			"onetTitle": "Secretaries and Administrative Assistants, Except Legal, Medical, and Executive",
+			"id": "penetration-tester",
+			"title": "Penetration Tester",
+			"onetCode": "15-1299.04",
+			"onetTitle": "Penetration Testers",
+			"aliases": [
+				"pentester",
+				"pen tester",
+				"ethical hacker",
+				"red team operator"
+			],
 			"requirements": [
-				{ "skillId": "administrative-support", "level": 4, "importance": 5 },
-				{ "skillId": "microsoft-365", "level": 3, "importance": 4 },
-				{ "skillId": "communication", "level": 3, "importance": 4 },
-				{ "skillId": "customer-service", "level": 3, "importance": 3 },
-				{ "skillId": "data-entry", "level": 3, "importance": 3 },
-				{ "skillId": "excel", "level": 2, "importance": 2 }
+				{
+					"skillId": "penetration-testing",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "vulnerability-management",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "linux",
+					"level": 4,
+					"importance": 4
+				},
+				{
+					"skillId": "networking",
+					"level": 4,
+					"importance": 4
+				},
+				{
+					"skillId": "application-security",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "python",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "communication",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "network-security",
+					"level": 3,
+					"importance": 3
+				}
 			]
 		},
 		{
-			"id": "financial-analyst",
-			"title": "Financial Analyst",
-			"onetCode": "13-2051.00",
-			"onetTitle": "Financial and Investment Analysts",
+			"id": "digital-forensics-analyst",
+			"title": "Digital Forensics Analyst",
+			"onetCode": "15-1299.06",
+			"onetTitle": "Digital Forensics Analysts",
+			"aliases": [
+				"forensic analyst",
+				"forensics analyst",
+				"forensic examiner",
+				"forensics examiner",
+				"computer forensics examiner"
+			],
 			"requirements": [
-				{ "skillId": "financial-analysis", "level": 4, "importance": 5 },
-				{ "skillId": "excel", "level": 4, "importance": 5 },
-				{ "skillId": "accounting", "level": 3, "importance": 4 },
-				{ "skillId": "budgeting", "level": 3, "importance": 3 },
-				{ "skillId": "sql", "level": 2, "importance": 2 },
-				{ "skillId": "data-visualization", "level": 2, "importance": 2 },
-				{ "skillId": "communication", "level": 3, "importance": 3 }
+				{
+					"skillId": "digital-forensics",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "incident-response",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "communication",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "cybersecurity",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "linux",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "networking",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "windows-administration",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "security-compliance",
+					"level": 2,
+					"importance": 3
+				}
+			]
+		},
+		{
+			"id": "security-manager",
+			"title": "Security Manager",
+			"onetCode": "11-3013.01",
+			"onetTitle": "Security Managers",
+			"aliases": [
+				"information security manager",
+				"cybersecurity manager",
+				"ciso",
+				"chief information security officer"
+			],
+			"requirements": [
+				{
+					"skillId": "communication",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "leadership",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "security-compliance",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "cybersecurity",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "incident-response",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "project-management",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "budgeting",
+					"level": 2,
+					"importance": 3
+				}
+			]
+		},
+		{
+			"id": "security-management-specialist",
+			"title": "Security Management Specialist",
+			"onetCode": "13-1199.07",
+			"onetTitle": "Security Management Specialists",
+			"aliases": [
+				"security specialist",
+				"security consultant",
+				"information security specialist"
+			],
+			"requirements": [
+				{
+					"skillId": "security-compliance",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "communication",
+					"level": 4,
+					"importance": 4
+				},
+				{
+					"skillId": "cybersecurity",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "problem-solving",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "project-management",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "leadership",
+					"level": 2,
+					"importance": 3
+				}
+			]
+		},
+		{
+			"id": "network-architect",
+			"title": "Network Architect",
+			"onetCode": "15-1241.00",
+			"onetTitle": "Computer Network Architects",
+			"aliases": [
+				"network architect",
+				"computer network architect"
+			],
+			"requirements": [
+				{
+					"skillId": "network-security",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "networking",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "security-architecture",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "aws",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "cloud-security",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "communication",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "project-management",
+					"level": 2,
+					"importance": 3
+				}
+			]
+		},
+		{
+			"id": "systems-administrator",
+			"title": "Network and Systems Administrator",
+			"onetCode": "15-1244.00",
+			"onetTitle": "Network and Computer Systems Administrators",
+			"aliases": [
+				"system administrator",
+				"systems administrator",
+				"sysadmin",
+				"network administrator"
+			],
+			"requirements": [
+				{
+					"skillId": "linux",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "windows-administration",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "networking",
+					"level": 4,
+					"importance": 4
+				},
+				{
+					"skillId": "troubleshooting",
+					"level": 4,
+					"importance": 4
+				},
+				{
+					"skillId": "iam",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "network-security",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "powershell",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "aws",
+					"level": 2,
+					"importance": 2
+				}
+			]
+		},
+		{
+			"id": "network-support-specialist",
+			"title": "Network Support Specialist",
+			"onetCode": "15-1231.00",
+			"onetTitle": "Computer Network Support Specialists",
+			"aliases": [
+				"network technician",
+				"network support technician",
+				"it support specialist",
+				"help desk technician"
+			],
+			"requirements": [
+				{
+					"skillId": "networking",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "troubleshooting",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "communication",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "customer-service",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "network-security",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "windows-administration",
+					"level": 3,
+					"importance": 3
+				}
+			]
+		},
+		{
+			"id": "computer-systems-analyst",
+			"title": "Computer Systems Analyst",
+			"onetCode": "15-1211.00",
+			"onetTitle": "Computer Systems Analysts",
+			"aliases": [
+				"systems analyst",
+				"business systems analyst",
+				"it systems analyst"
+			],
+			"requirements": [
+				{
+					"skillId": "systems-analysis",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "communication",
+					"level": 4,
+					"importance": 4
+				},
+				{
+					"skillId": "problem-solving",
+					"level": 4,
+					"importance": 4
+				},
+				{
+					"skillId": "software-design",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "sql",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "project-management",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "cybersecurity",
+					"level": 2,
+					"importance": 2
+				}
+			]
+		},
+		{
+			"id": "systems-engineer-architect",
+			"title": "Systems Engineer / Architect",
+			"onetCode": "15-1299.08",
+			"onetTitle": "Computer Systems Engineers/Architects",
+			"aliases": [
+				"systems engineer",
+				"systems architect",
+				"solutions architect",
+				"cloud architect"
+			],
+			"requirements": [
+				{
+					"skillId": "software-design",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "aws",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "linux",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "networking",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "security-architecture",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "cloud-security",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "communication",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "python",
+					"level": 3,
+					"importance": 3
+				}
 			]
 		},
 		{
@@ -62,57 +592,66 @@
 			"title": "Software Developer",
 			"onetCode": "15-1252.00",
 			"onetTitle": "Software Developers",
+			"aliases": [
+				"software developer",
+				"software engineer",
+				"software development engineer",
+				"application developer",
+				"backend developer",
+				"full stack developer",
+				"full-stack developer"
+			],
 			"requirements": [
-				{ "skillId": "javascript", "level": 4, "importance": 5 },
-				{ "skillId": "python", "level": 3, "importance": 4 },
-				{ "skillId": "git", "level": 3, "importance": 4 },
-				{ "skillId": "sql", "level": 3, "importance": 3 },
-				{ "skillId": "react", "level": 3, "importance": 3 },
-				{ "skillId": "node-js", "level": 3, "importance": 3 },
-				{ "skillId": "agile", "level": 2, "importance": 2 }
-			]
-		},
-		{
-			"id": "project-manager",
-			"title": "Project Manager",
-			"onetCode": "13-1082.00",
-			"onetTitle": "Project Management Specialists",
-			"requirements": [
-				{ "skillId": "project-management", "level": 4, "importance": 5 },
-				{ "skillId": "leadership", "level": 4, "importance": 4 },
-				{ "skillId": "communication", "level": 4, "importance": 5 },
-				{ "skillId": "agile", "level": 3, "importance": 4 },
-				{ "skillId": "budgeting", "level": 3, "importance": 3 },
-				{ "skillId": "excel", "level": 2, "importance": 2 }
-			]
-		},
-		{
-			"id": "data-analyst",
-			"title": "Data Analyst",
-			"onetCode": null,
-			"onetTitle": null,
-			"requirements": [
-				{ "skillId": "data-analysis", "level": 4, "importance": 5 },
-				{ "skillId": "sql", "level": 4, "importance": 5 },
-				{ "skillId": "excel", "level": 4, "importance": 4 },
-				{ "skillId": "data-visualization", "level": 3, "importance": 4 },
-				{ "skillId": "statistics", "level": 3, "importance": 3 },
-				{ "skillId": "python", "level": 2, "importance": 3 },
-				{ "skillId": "communication", "level": 3, "importance": 3 }
-			]
-		},
-		{
-			"id": "cybersecurity-analyst",
-			"title": "Cybersecurity Analyst",
-			"onetCode": "15-1212.00",
-			"onetTitle": "Information Security Analysts",
-			"requirements": [
-				{ "skillId": "cybersecurity", "level": 4, "importance": 5 },
-				{ "skillId": "networking", "level": 4, "importance": 5 },
-				{ "skillId": "linux", "level": 3, "importance": 4 },
-				{ "skillId": "python", "level": 2, "importance": 3 },
-				{ "skillId": "aws", "level": 2, "importance": 2 },
-				{ "skillId": "communication", "level": 3, "importance": 3 }
+				{
+					"skillId": "software-design",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "python",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "sql",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "git",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "software-testing",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "problem-solving",
+					"level": 4,
+					"importance": 4
+				},
+				{
+					"skillId": "javascript",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "apis",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "application-security",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "agile",
+					"level": 2,
+					"importance": 3
+				}
 			]
 		}
 	]

@@ -1,26 +1,10 @@
-
 rules_version = '2';
-
 service firebase.storage {
   match /b/{bucket}/o {
-
-    // Each authenticated user can upload and delete their own resume.
-    // The Cloud Function reads the file using the Admin SDK.
-    match /resume/{uid} {
-      allow create: if request.auth != null
-                    && request.auth.uid == uid
-                    && request.resource.size < 5 * 1024 * 1024
-                    && request.resource.contentType.matches(
-                      'application/pdf|text/plain|application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-                    );
-
-      allow delete: if request.auth != null
-                    && request.auth.uid == uid;
-
-      allow read, update: if false;
-    }
-
-    // Deny access to everything else.
+    // Resumes are not stored. The web app sends the resume straight to the
+    // get_resume_dashboard Cloud Function, which reads it in memory and saves
+    // only the results in the Realtime Database. Nothing in this bucket can
+    // be read or written by the app.
     match /{allPaths=**} {
       allow read, write: if false;
     }

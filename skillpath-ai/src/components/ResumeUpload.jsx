@@ -1,34 +1,64 @@
-import { get, getDatabase, ref as dbRef, update } from "firebase/database";
-import { uploadBytesResumable } from "firebase/storage";
+import { ref as dbRef, get, getDatabase } from "firebase/database";
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import {
-	deleteResumeFile,
-	RESUME_PATH_KEY,
-	resumeFileRef,
-} from "../backend/resumeStorage.js";
+import { analyzeResume } from "../backend/resumeDashboard.js";
+import Loading from "./Loading.jsx";
+import { Notice, Stepper } from "./ui.jsx";
 
 /**
- * Resume upload page: upload a PDF or Word file, or type/paste the resume.
+ * Step 1: upload a PDF or Word file, or paste the resume as text.
  *
- * Matches what the Cloud Functions in functions/main.py read:
- * - uploaded file -> Storage object `resume/{uid}` (no extension; the server
- *   detects PDF or DOCX from the file contents)
- * - typed resume  -> Realtime Database `users/{uid}/resumeText`
+ * The resume is never stored. It goes straight to the get_resume_dashboard
+ * Cloud Function inside the request (backend/resumeDashboard.js), which reads
+ * it in memory and saves only the results: the skills found, the short lines
+ * they were found in, education, and the file's name and length.
  *
- * A user has one resume at a time. Submitting a new one deletes the old one:
- * - new file  -> overwrites `resume/{uid}` and deletes any typed resume
- * - new text  -> saved, then the uploaded file `resume/{uid}` is deleted
- * The old resume is only removed once the new one is safely stored, so a
- * failed upload never leaves the user with no resume at all.
+ * Before reading for skills, the server checks that the document looks like
+ * a resume (functions/skillpath/resume_check.py). A clear "not a resume"
+ * comes back with reasons; the learner can pick another file or continue,
+ * which sends the same document again, so it stays in memory until then.
  */
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // server rejects files of 5 MB or more
-const MAX_TEXT_CHARS = 100_000; // server limit for typed resumes
+const MAX_TEXT_CHARS = 100_000; // server limit for pasted resumes
 const MIN_TEXT_CHARS = 50;
 const ACCEPT =
 	".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+const isNotResume = (err) => err?.details?.reason === "not_a_resume";
+
+/** Shown instead of the form when the document doesn't look like a resume. */
+const NotAResume = ({ reasons, onContinue, onChooseAnother }) => (
+	<div className="page page-narrow">
+		<Stepper current={0} />
+		<h1>This doesn't look like a resume</h1>
+		<p className="lead">
+			We checked your document before reading it for skills and found that:
+		</p>
+		<ul>
+			{reasons.map((r) => (
+				<li key={r}>{r}</li>
+			))}
+		</ul>
+		<p className="muted">
+			If it is your resume, for example because you're just starting out or it
+			uses an unusual layout, you can continue and check the skills we find.
+		</p>
+		<div className="actions">
+			<button
+				type="button"
+				className="btn btn-primary"
+				onClick={onChooseAnother}
+			>
+				Use a different file
+			</button>
+			<button type="button" className="btn btn-outline" onClick={onContinue}>
+				It's my resume, continue
+			</button>
+		</div>
+	</div>
+);
 
 const formatSize = (bytes) =>
 	bytes < 1024 * 1024
@@ -52,7 +82,7 @@ const validateFile = (file) => {
 const ResumeUpload = () => {
 	const uid = useSelector((state) => state.authedUser);
 	const navigate = useNavigate();
-	// The dashboard's "Update resume" button deletes the old resume first,
+	// The dashboard's "Replace resume" button deletes the old results first,
 	// then opens this page with { replaced: true }.
 	const replaced = useLocation().state?.replaced === true;
 
@@ -60,21 +90,18 @@ const ResumeUpload = () => {
 	const [file, setFile] = useState(null);
 	const [dragging, setDragging] = useState(false);
 	const [text, setText] = useState("");
-	const [progress, setProgress] = useState(null); // 0-100 while uploading
-	const [saving, setSaving] = useState(false);
+	const [current, setCurrent] = useState(null); // file name of the saved results
+	const [reading, setReading] = useState(false);
+	const [notResume, setNotResume] = useState(null); // reasons, when the check failed
 	const [error, setError] = useState("");
 
-	// Pre-fill a previously typed resume so the user can edit it.
+	// Say whether results from an earlier resume are saved.
 	useEffect(() => {
 		if (!uid) return;
 		let cancelled = false;
-		get(dbRef(getDatabase(), `users/${uid}/resumeText`))
+		get(dbRef(getDatabase(), `users/${uid}/resumeAnalysis/source/fileName`))
 			.then((snap) => {
-				const saved = snap.val();
-				if (!cancelled && typeof saved === "string" && saved.trim()) {
-					setText(saved);
-					setMode("text");
-				}
+				if (!cancelled && snap.val()) setCurrent(snap.val());
 			})
 			.catch(() => {
 				/* nothing saved, or not readable: start empty */
@@ -85,287 +112,210 @@ const ResumeUpload = () => {
 	}, [uid]);
 
 	const pickFile = (picked) => {
-		setError(validateFile(picked));
+		setError(picked ? validateFile(picked) : "");
 		setFile(picked ?? null);
 	};
 
 	const handleDrop = (event) => {
 		event.preventDefault();
 		setDragging(false);
-		if (!saving) pickFile(event.dataTransfer.files?.[0]);
+		if (!reading) pickFile(event.dataTransfer.files?.[0]);
 	};
 
-	const uploadFile = async () => {
-		const problem = validateFile(file);
-		if (problem) {
-			setError(problem);
-			return;
-		}
-		setSaving(true);
+	/** Send the resume to be read; on success the skills page shows what was found. */
+	const read = async ({ acceptNonResume = false } = {}) => {
+		const resume = mode === "file" ? { file } : { text: text.trim() };
+		setReading(true);
 		setError("");
-		setProgress(0);
+		setNotResume(null);
 		try {
-			const resumeContentType = file.name.toLowerCase().endsWith(".pdf")
-				? "application/pdf"
-				: "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-			// Uploading to the same path replaces (deletes) the previous file.
-			const task = uploadBytesResumable(
-				resumeFileRef(uid),
-				file,
-				{
-					contentType: resumeContentType,
-					customMetadata: { originalName: file.name },
-				},
-			);
-			await new Promise((resolve, reject) => {
-				task.on(
-					"state_changed",
-					(snap) =>
-						setProgress(
-							Math.round((snap.bytesTransferred / snap.totalBytes) * 100),
-						),
-					reject,
-					resolve,
-				);
-			});
-			// Atomically publish a new resume version and invalidate old results.
-			// The server still owns writes to resumeAnalysis; users may only delete it.
-			await update(dbRef(getDatabase(), `users/${uid}`), {
-				resumeText: null,
-				[RESUME_PATH_KEY]: `resume/${uid}`,
-				resumeFileName: file.name,
-				resumeContentType,
-				resumeRevision: crypto.randomUUID(),
-				resumeAnalysis: null,
-			});
-			navigate("/dashboard");
+			await analyzeResume(resume, { acceptNonResume });
+			navigate("/skills");
 		} catch (err) {
-			setError(
-				err?.code === "storage/unauthorized"
-					? "You don't have permission to upload this file. Try signing out and back in."
-					: err?.message || "Upload failed. Please try again.",
-			);
-			setSaving(false);
-			setProgress(null);
+			if (isNotResume(err)) setNotResume(err.details.reasons ?? []);
+			else setError(err?.message || "Your resume wasn't read. Try again.");
+			setReading(false);
 		}
-	};
-
-	const saveText = async () => {
-		const trimmed = text.trim();
-		if (trimmed.length < MIN_TEXT_CHARS) {
-			setError("Paste your full resume (at least a few lines).");
-			return;
-		}
-		setSaving(true);
-		setError("");
-		try {
-			await update(dbRef(getDatabase(), `users/${uid}`), {
-				resumeText: trimmed,
-				resumeRevision: crypto.randomUUID(),
-				resumeAnalysis: null,
-			});
-		} catch (err) {
-			setError(err?.message || "Saving failed. Please try again.");
-			setSaving(false);
-			return;
-		}
-		try {
-			// New text is saved, so the old uploaded file and its path key can go.
-			await deleteResumeFile(uid);
-			await update(dbRef(getDatabase(), `users/${uid}`), {
-				[RESUME_PATH_KEY]: null,
-				resumeFileName: null,
-				resumeContentType: null,
-			});
-		} catch (err) {
-			setError(
-				"Your new resume was saved, but the old uploaded file couldn't be deleted" +
-					(err?.code ? ` (${err.code})` : "") +
-					". Try again, or continue to the dashboard.",
-			);
-			setSaving(false);
-			return;
-		}
-		navigate("/dashboard");
 	};
 
 	const handleSubmit = (event) => {
 		event.preventDefault();
-		if (saving) return;
-		if (mode === "file") uploadFile();
-		else saveText();
+		if (reading) return;
+		if (mode === "file") {
+			const problem = validateFile(file);
+			if (problem) {
+				setError(problem);
+				return;
+			}
+		} else if (text.trim().length < MIN_TEXT_CHARS) {
+			setError("Paste your full resume, at least a few lines.");
+			return;
+		}
+		read();
 	};
 
-	if (!uid) {
+	const chooseAnother = () => {
+		setNotResume(null);
+		setFile(null);
+		setText("");
+	};
+
+	const switchMode = (next) => {
+		setMode(next);
+		setError("");
+	};
+
+	const fileProblem = mode === "file" && file ? validateFile(file) : "";
+	const canSubmit =
+		!reading &&
+		(mode === "file"
+			? Boolean(file) && !fileProblem
+			: text.trim().length >= MIN_TEXT_CHARS);
+
+	if (reading) {
 		return (
-			<div className="container mt-4 mb-5">
-				<h2 className="mb-3">My Resume</h2>
-				<p className="text-muted">Please sign in to upload your resume.</p>
-			</div>
+			<Loading
+				title="Reading your resume…"
+				detail="Finding your skills can take up to a minute the first time."
+			/>
 		);
 	}
 
-	const fileError = mode === "file" ? validateFile(file) : "";
-	const canSubmit =
-		!saving &&
-		(mode === "file" ? !fileError : text.trim().length >= MIN_TEXT_CHARS);
+	if (notResume) {
+		return (
+			<NotAResume
+				reasons={notResume}
+				onContinue={() => read({ acceptNonResume: true })}
+				onChooseAnother={chooseAnother}
+			/>
+		);
+	}
 
 	return (
-		<div className="container mt-4 mb-5">
-			<h2 className="text-center mb-2">My Resume</h2>
-			<p className="text-center text-muted mb-4">
-				Upload your resume or paste it below. We'll identify your skills from
-				it.
+		<div className="page page-narrow">
+			<Stepper current={0} />
+			<h1>Start with your resume</h1>
+			<p className="lead">
+				We read it once to find your skills and estimate your level in each.
+				Your file isn't saved: we keep only the skills we find and the lines we
+				found them in.
 			</p>
 
 			{replaced && (
-				<div
-					className="alert alert-info mx-auto"
-					style={{ maxWidth: 750 }}
-					role="status"
-				>
-					Your previous resume was deleted. Upload or type your new one.
-				</div>
+				<Notice>
+					Your previous results were deleted. Add your new resume.
+				</Notice>
+			)}
+			{!replaced && current && (
+				<Notice>
+					You already have skills saved from <strong>{current}</strong>. Reading
+					a new resume replaces them.{" "}
+					<Link to="/skills">Keep them and check your skills</Link>
+				</Notice>
 			)}
 
-			<div className="card shadow-sm mx-auto" style={{ maxWidth: 750 }}>
-				<div className="card-header">
-					<ul className="nav nav-tabs card-header-tabs">
-						<li className="nav-item">
-							<button
-								type="button"
-								className={`nav-link ${mode === "file" ? "active" : ""}`}
-								onClick={() => {
-									setMode("file");
-									setError("");
-								}}
-								disabled={saving}
-							>
-								Upload a file
-							</button>
-						</li>
-						<li className="nav-item">
-							<button
-								type="button"
-								className={`nav-link ${mode === "text" ? "active" : ""}`}
-								onClick={() => {
-									setMode("text");
-									setError("");
-								}}
-								disabled={saving}
-							>
-								Type or paste
-							</button>
-						</li>
-					</ul>
-				</div>
-
-				<form className="card-body" onSubmit={handleSubmit}>
-					{mode === "file" ? (
-						<>
-							<label
-								htmlFor="resume-file"
-								className={`d-block border border-2 rounded p-4 text-center mb-3 ${
-									dragging ? "border-primary bg-light" : "border-secondary-subtle"
-								}`}
-								style={{ borderStyle: "dashed", cursor: saving ? "default" : "pointer" }}
-								onDragOver={(e) => {
-									e.preventDefault();
-									setDragging(true);
-								}}
-								onDragLeave={() => setDragging(false)}
-								onDrop={handleDrop}
-							>
-								{file ? (
-									<>
-										<div className="fw-semibold">{file.name}</div>
-										<div className="text-muted small">
-											{formatSize(file.size)} · click to choose a different file
-										</div>
-									</>
-								) : (
-									<>
-										<div className="fw-semibold">
-											Drag your resume here, or click to choose a file
-										</div>
-										<div className="text-muted small">
-											PDF or Word (.docx), smaller than 5 MB
-										</div>
-									</>
-								)}
-							</label>
-							<input
-								id="resume-file"
-								type="file"
-								accept={ACCEPT}
-								className="d-none"
-								disabled={saving}
-								onChange={(e) => {
-									pickFile(e.target.files?.[0]);
-									e.target.value = ""; // allow re-picking the same file
-								}}
-							/>
-							{progress !== null && (
-								<div
-									className="progress mb-3"
-									role="progressbar"
-									aria-label="Upload progress"
-									aria-valuenow={progress}
-									aria-valuemin={0}
-									aria-valuemax={100}
-								>
-									<div className="progress-bar" style={{ width: `${progress}%` }}>
-										{progress}%
-									</div>
-								</div>
+			<form onSubmit={handleSubmit}>
+				{mode === "file" ? (
+					<>
+						<label
+							htmlFor="resume-file"
+							className={`dropzone ${dragging ? "is-dragging" : ""} ${file ? "has-file" : ""}`}
+							onDragOver={(e) => {
+								e.preventDefault();
+								setDragging(true);
+							}}
+							onDragLeave={() => setDragging(false)}
+							onDrop={handleDrop}
+						>
+							{file ? (
+								<>
+									<span className="dropzone-title">{file.name}</span>
+									<span className="dropzone-hint">
+										{formatSize(file.size)}. Choose a different file
+									</span>
+								</>
+							) : (
+								<>
+									<span className="dropzone-title">
+										Drop your resume here, or choose a file
+									</span>
+									<span className="dropzone-hint">
+										PDF or Word (.docx), up to 5 MB
+									</span>
+								</>
 							)}
-							<p className="text-muted small">
-								Scanned PDFs (photos of paper) have no readable text. If yours is
-								one, use "Type or paste" instead.
-							</p>
-						</>
-					) : (
-						<div className="mb-3">
-							<label htmlFor="resume-text" className="form-label">
-								Resume text
-							</label>
-							<textarea
-								id="resume-text"
-								className="form-control"
-								rows={14}
-								maxLength={MAX_TEXT_CHARS}
-								placeholder="Paste your resume here: experience, education and skills"
-								value={text}
-								onChange={(e) => setText(e.target.value)}
-								disabled={saving}
-							/>
-							<div className="form-text">
-								{text.length.toLocaleString()} / {MAX_TEXT_CHARS.toLocaleString()}{" "}
-								characters. Saving this deletes any uploaded resume file.
-							</div>
-						</div>
-					)}
-
-					{error && (
-						<div className="alert alert-danger py-2" role="alert">
-							{error}
-						</div>
-					)}
-
-					<div className="d-flex justify-content-between align-items-center">
-						
-						<button type="submit" className="btn btn-primary" disabled={!canSubmit}>
-							{saving
-								? mode === "file"
-									? "Uploading…"
-									: "Saving…"
-								: mode === "file"
-									? "Upload resume"
-									: "Save resume"}
-						</button>
+						</label>
+						<input
+							id="resume-file"
+							type="file"
+							accept={ACCEPT}
+							className="visually-hidden"
+							disabled={reading}
+							onChange={(e) => {
+								pickFile(e.target.files?.[0]);
+								e.target.value = ""; // allow re-picking the same file
+							}}
+						/>
+						<p className="hint">
+							A scanned PDF (a photo of paper) has no text to read. If yours is
+							one, paste the text instead.
+						</p>
+					</>
+				) : (
+					<div className="field">
+						<label htmlFor="resume-text" className="label">
+							Resume text
+						</label>
+						<textarea
+							id="resume-text"
+							className="textarea"
+							maxLength={MAX_TEXT_CHARS}
+							placeholder="Paste your resume or a summary of your experience"
+							value={text}
+							onChange={(e) => setText(e.target.value)}
+							disabled={reading}
+						/>
+						<span className="hint">
+							{text.length.toLocaleString()} of{" "}
+							{MAX_TEXT_CHARS.toLocaleString()} characters.
+						</span>
 					</div>
-				</form>
-			</div>
+				)}
+
+				{error && <Notice kind="error">{error}</Notice>}
+
+				<div className="actions">
+					{(mode === "text" || file) && (
+						<button
+							type="submit"
+							className="btn btn-primary"
+							disabled={!canSubmit}
+						>
+							Find my skills
+						</button>
+					)}
+					{mode === "file" ? (
+						<button
+							type="button"
+							className={file ? "link-button" : "btn btn-outline"}
+							onClick={() => switchMode("text")}
+							disabled={reading}
+						>
+							Paste text instead
+						</button>
+					) : (
+						<button
+							type="button"
+							className="link-button"
+							onClick={() => switchMode("file")}
+							disabled={reading}
+						>
+							Upload a file instead
+						</button>
+					)}
+					<Link to="/skills">Skip and add skills by hand</Link>
+				</div>
+			</form>
 		</div>
 	);
 };

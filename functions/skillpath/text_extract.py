@@ -52,6 +52,7 @@ def clean_text(text: str) -> str:
 
 
 def _pdf_text(data: bytes) -> str:
+    """Text of the first 15 pages of a PDF; a PDF with no text is a scan."""
     from pypdf import PdfReader  # pylint: disable=import-outside-toplevel
 
     reader = PdfReader(io.BytesIO(data))
@@ -66,6 +67,7 @@ def _pdf_text(data: bytes) -> str:
 
 
 def _docx_text(data: bytes) -> str:
+    """Text of a Word document's paragraphs, then its tables (cells joined by " | ")."""
     from docx import Document  # pylint: disable=import-outside-toplevel
 
     doc = Document(io.BytesIO(data))

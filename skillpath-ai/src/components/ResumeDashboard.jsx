@@ -1,567 +1,329 @@
-import { getDatabase, onValue, ref as dbRef } from "firebase/database";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
-import { getSavedResumeDashboard } from "../backend/resumeDashboard.js";
 import { deleteCurrentResume } from "../backend/resumeStorage.js";
+import { LEVEL_LABELS, loadPathway, resumeLabel } from "../backend/skills.js";
 import Loading from "./Loading.jsx";
+import { LevelBar, Notice } from "./ui.jsx";
 
 /**
- * Resume dashboard: reads saved analysis from Realtime Database. The first
- * visit after a new resume runs a single callable and persists the results.
- * "Update resume" deletes the current resume before opening the upload page.
+ * Overview of everything SkillPath knows: the skills and levels (with the
+ * learner's own changes), the target role and what the resume mentioned.
+ * The resume itself isn't stored, only these results. "Replace resume"
+ * deletes them before the upload page.
  */
 
-const LEVEL_LABELS = [
-	"None",
-	"Awareness",
-	"Beginner",
-	"Intermediate",
-	"Advanced",
-	"Expert",
-];
+/** "University of Maryland, expected December 2026" for one education record. */
+const educationNote = (d) => {
+	const date =
+		d.graduation_date &&
+		(d.graduation_status === "expected"
+			? `expected ${d.graduation_date}`
+			: d.graduation_status === "completed"
+				? `graduated ${d.graduation_date}`
+				: d.graduation_date);
+	return [d.institution, date].filter(Boolean).join(", ");
+};
+
 const DEGREE_ORDER = [
 	"Doctorate",
 	"Master's Degree",
 	"Bachelor's Degree",
 	"Associate Degree",
 ];
-const EMPTY_RESULTS = { text: null, skills: null, analysis: null, unmapped: [], model: null };
-
-const formatCategory = (category) =>
-	category ? category.charAt(0).toUpperCase() + category.slice(1) : "Other";
-
-const StatCard = ({ label, value, hint }) => (
-	<div className="col-6 col-lg-3">
-		<div className="card h-100 shadow-sm text-center">
-			<div className="card-body">
-				<div className="text-muted small">{label}</div>
-				<div className="fs-4 fw-semibold">{value}</div>
-				{hint && <div className="text-muted small">{hint}</div>}
-			</div>
-		</div>
-	</div>
-);
-
-const SectionError = ({ message }) => (
-	<div className="alert alert-danger py-2 mb-0" role="alert">
-		{message}
-	</div>
-);
-
-/**
- * Skill name that shows where the skill was found in the resume.
- * Opens on hover, keyboard focus, or tap (touch screens have no hover).
- * The popup is position: fixed so the table's scroll container can't clip it.
- */
-const SkillEvidence = ({ name, evidence }) => {
-	const anchor = useRef(null);
-	const [pos, setPos] = useState(null); // where the popup sits while open
-	const lines = (evidence ?? []).filter(Boolean);
-
-	const open = () => {
-		const rect = anchor.current?.getBoundingClientRect();
-		if (!rect) return;
-		const width = Math.min(360, window.innerWidth - 16);
-		const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
-		// Below the name, or above it when there isn't room underneath.
-		const roomBelow = window.innerHeight - rect.bottom > 170;
-		setPos(
-			roomBelow
-				? { left, width, top: rect.bottom + 6 }
-				: { left, width, bottom: window.innerHeight - rect.top + 6 },
-		);
-	};
-	const close = () => setPos(null);
-
-	// Close when the page scrolls or resizes, since the popup is fixed in place.
-	useEffect(() => {
-		if (!pos) return undefined;
-		window.addEventListener("scroll", close, true);
-		window.addEventListener("resize", close);
-		return () => {
-			window.removeEventListener("scroll", close, true);
-			window.removeEventListener("resize", close);
-		};
-	}, [pos]);
-
-	return (
-		<>
-			<button
-				ref={anchor}
-				type="button"
-				className="btn btn-link p-0 text-body text-decoration-none text-start align-baseline"
-				style={{
-					borderBottom: "1px dotted currentColor",
-					borderRadius: 0,
-					cursor: "help",
-				}}
-				aria-expanded={!!pos}
-				onMouseEnter={open}
-				onMouseLeave={close}
-				onFocus={open}
-				onBlur={close}
-				onClick={() => (pos ? close() : open())}
-				onKeyDown={(e) => e.key === "Escape" && close()}
-			>
-				{name}
-			</button>
-			{pos && (
-				<div
-					role="tooltip"
-					className="bg-dark text-white rounded shadow p-2 small"
-					style={{ position: "fixed", zIndex: 1080, pointerEvents: "none", ...pos }}
-				>
-					<div className="fw-semibold mb-1">Found in your resume</div>
-					{lines.length > 0 ? (
-						lines.map((line) => (
-							<div key={line} className="mb-1 fst-italic">
-								“{line}”
-							</div>
-						))
-					) : (
-						<div className="fst-italic">
-							No example sentence was saved for this skill.
-						</div>
-					)}
-				</div>
-			)}
-		</>
-	);
-};
-
-const GAP_BADGE = { missing: "bg-danger", partial: "bg-warning text-dark" };
-
-// The job the user is aiming for, chosen on the Skills page.
-const TargetJobCard = ({ target, error }) => {
-	const saved = target?.savedTarget;
-	const latest = target?.latestAnalysis;
-	const role = saved?.roleId
-		? target.roles?.find((r) => r.id === saved.roleId)
-		: null;
-	const title = saved?.resolvedTitle || role?.title || saved?.title;
-	// Only show the analysis if it was made for the job currently selected.
-	const analysis =
-		latest && title && latest.target?.title === title ? latest : null;
-	const readiness = analysis ? Math.round(analysis.readiness ?? 0) : null;
-	const gaps = analysis?.gaps ?? [];
-
-	return (
-		<div className="card shadow-sm mb-4">
-			<div className="card-header d-flex justify-content-between align-items-center">
-				<span>Target Job</span>
-				<Link to="/skills" className="btn btn-sm btn-outline-primary">
-					{saved ? "Change target job" : "Choose a target job"}
-				</Link>
-			</div>
-			<div className="card-body">
-				{error ? (
-					<SectionError message={error} />
-				) : !saved ? (
-					<p className="text-muted mb-0">
-						You haven't chosen a job to aim for yet. Pick one on the Skills
-						page to see how your skills compare.
-					</p>
-				) : (
-					<>
-						<div className="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
-							<div>
-								<div className="fs-5 fw-semibold">{title}</div>
-								<div className="text-muted small">
-									{saved.custom
-										? "From a pasted job description"
-										: role?.onetCode
-											? `O*NET ${role.onetCode}${role.onetTitle ? ` · ${role.onetTitle}` : ""}`
-											: "SkillPath role"}
-								</div>
-							</div>
-							{readiness !== null && (
-								<div className="text-end">
-									<div className="fs-4 fw-semibold">{readiness}%</div>
-									<div className="text-muted small">ready</div>
-								</div>
-							)}
-						</div>
-
-						{analysis ? (
-							<>
-								<div
-									className="progress mb-3"
-									style={{ height: 8 }}
-									role="progressbar"
-									aria-label="Readiness"
-									aria-valuenow={readiness}
-									aria-valuemin={0}
-									aria-valuemax={100}
-								>
-									<div
-										className="progress-bar bg-success"
-										style={{ width: `${readiness}%` }}
-									/>
-								</div>
-								{gaps.length > 0 ? (
-									<>
-										<div className="small text-muted mb-1">
-											Skills to build
-										</div>
-										<ul className="list-unstyled mb-0">
-											{gaps.slice(0, 5).map((gap) => (
-												<li
-													key={gap.skillId}
-													className="d-flex justify-content-between border-bottom py-1"
-												>
-													<span>{gap.name}</span>
-													<span className="small">
-														<span className="text-muted me-2">
-															{gap.currentLabel} → {gap.requiredLabel}
-														</span>
-														<span
-															className={`badge ${GAP_BADGE[gap.status] ?? "bg-secondary"}`}
-														>
-															{gap.status}
-														</span>
-													</span>
-												</li>
-											))}
-										</ul>
-										{gaps.length > 5 && (
-											<div className="small text-muted mt-2">
-												+{gaps.length - 5} more on the Skills page
-											</div>
-										)}
-									</>
-								) : (
-									<p className="mb-0">
-										You meet every requirement for this job.
-									</p>
-								)}
-							</>
-						) : (
-							<p className="text-muted mb-0">
-								No comparison yet. Open the Skills page and press "Update
-								target job" to compare your skills with this job.
-							</p>
-						)}
-					</>
-				)}
-			</div>
-		</div>
-	);
-};
 
 const ResumeDashboard = () => {
 	const uid = useSelector((state) => state.authedUser);
-	const [results, setResults] = useState(EMPTY_RESULTS);
-	const [errors, setErrors] = useState({});
-	// Start in the loading state so the page never flashes "No results" before the first run.
-	const [loading, setLoading] = useState(true);
-	const [reloadCount, setReloadCount] = useState(0);
-	const [target, setTarget] = useState(null);
-	const [targetError, setTargetError] = useState("");
-	const [resultSource, setResultSource] = useState(null);
 	const navigate = useNavigate();
+	const [profile, setProfile] = useState(null);
+	const [error, setError] = useState("");
+	const [reloadCount, setReloadCount] = useState(0); // "Try again" after an error
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
 	const [deleting, setDeleting] = useState(false);
-	const [deleteError, setDeleteError] = useState("");
 
-	// "Update resume": delete the current resume (file, its path key and any
-	// typed text), then go to the upload page for the new one.
-	const replaceResume = async () => {
-		setDeleting(true);
-		setDeleteError("");
-		try {
-			await deleteCurrentResume(uid);
-			navigate("/resume", { state: { replaced: true } });
-		} catch (err) {
-			setDeleteError(
-				`Your current resume couldn't be deleted${err?.code ? ` (${err.code})` : ""}. Please try again.`,
-			);
-			setDeleting(false);
-		}
-	};
-
-	// Target selection and gap analysis already live in Realtime Database.
-	// Subscribe directly rather than calling list_target_roles each time.
 	useEffect(() => {
-		if (!uid) {
-			setTarget(null);
-			setTargetError("");
-			return;
-		}
-		const database = getDatabase();
-		let offAnalysis = () => {};
-		const offProfile = onValue(
-			dbRef(database, `users/${uid}/profile`),
-			(snapshot) => {
-				const profile = snapshot.val() ?? {};
-				offAnalysis();
-				setTargetError("");
-				if (!profile.latestAnalysisId) {
-					setTarget({ savedTarget: profile.target ?? null, latestAnalysis: null });
-					return;
-				}
-				offAnalysis = onValue(
-					dbRef(database, `users/${uid}/analyses/${profile.latestAnalysisId}`),
-					(latest) => setTarget({
-						savedTarget: profile.target ?? null,
-						latestAnalysis: latest.val(),
-					}),
-					(error) => setTargetError(error.message),
-				);
-			},
-			(error) => setTargetError(error.message),
-		);
-		return () => {
-			offProfile();
-			offAnalysis();
-		};
-	}, [uid]);
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: reloadCount intentionally triggers a reload.
-	useEffect(() => {
-		if (!uid) {
-			setResults(EMPTY_RESULTS);
-			setErrors({});
-			setLoading(false);
-			return;
-		}
+		if (!uid) return;
 		let cancelled = false;
-		setLoading(true);
-		setErrors({});
-		getSavedResumeDashboard(uid, { force: reloadCount > 0 })
-			.then((snapshot) => {
-				if (cancelled) return;
-				setResults({
-					text: snapshot.text,
-					skills: snapshot.skills ?? [],
-					unmapped: snapshot.unmapped ?? [],
-					model: snapshot.model ?? null,
-					analysis: snapshot.analysis,
-				});
-				setResultSource(snapshot.source);
+		setProfile(null);
+		setError("");
+		// The pathway is rebuilt if the skills changed, so the target role card
+		// shows current readiness.
+		loadPathway(uid)
+			.then(({ profile: data, analysis }) => {
+				if (!cancelled) setProfile({ ...data, latest: analysis });
 			})
-			.catch((error) => {
-				if (cancelled) return;
-				setResults(EMPTY_RESULTS);
-				setErrors({ analysis: error?.message || "Resume analysis failed." });
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
+			.catch((err) => {
+				if (!cancelled)
+					setError(err?.message || "Your dashboard couldn't be loaded.");
 			});
 		return () => {
 			cancelled = true;
 		};
 	}, [uid, reloadCount]);
 
-	if (!uid) {
+	const replaceResume = async () => {
+		setDeleting(true);
+		setError("");
+		try {
+			await deleteCurrentResume(uid);
+			navigate("/resume", { state: { replaced: true } });
+		} catch (err) {
+			setError(
+				`Your resume couldn't be deleted${err?.code ? ` (${err.code})` : ""}. Try again.`,
+			);
+			setDeleting(false);
+		}
+	};
+
+	if (error && !profile) {
 		return (
-			<div className="container mt-4 mb-5">
-				<h2 className="mb-3">Resume Dashboard</h2>
-				<p className="text-muted">Please sign in to see your dashboard.</p>
+			<div className="page">
+				<h1>Dashboard</h1>
+				<Notice kind="error">{error}</Notice>
+				<button
+					type="button"
+					className="btn btn-outline"
+					onClick={() => setReloadCount((n) => n + 1)}
+				>
+					Try again
+				</button>
 			</div>
 		);
 	}
-
-	if (loading) {
+	if (!profile) {
 		return (
 			<Loading
 				title="Building your dashboard…"
-				detail="Reading your resume and identifying skills. This can take a minute the first time."
+				detail="Loading your skills and your target role."
 			/>
 		);
 	}
 
-	const { text, skills, analysis } = results;
-	const nothingLoaded = !text && !skills && !analysis;
-	const advancedCount = skills?.filter((s) => s.level >= 4).length ?? 0;
+	const { dashboard, active: skills } = profile;
+	const analysis = dashboard?.analysis ?? {};
+	const source = dashboard?.source; // { fileName, characterCount }
+	const advanced = skills.filter((s) => s.level >= 4).length;
+	const degree = DEGREE_ORDER.find((d) => analysis.education?.includes(d));
+	const latest = profile.latest;
+	const gaps = latest?.gaps ?? [];
 
-
-	return (
-		<div className="container mt-4 mb-5">
-			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-				<div>
-					<h2 className="mb-0">Resume Dashboard</h2>
-					{text && (
-						<div className="text-muted small">
-							{text.fileName} · {text.characterCount?.toLocaleString()}{" "}
-							characters
-						</div>
-					)}
-				</div>
-				<div className="d-flex gap-2">
-					<button
-						type="button"
-						className="btn btn-outline-secondary"
-						onClick={() => setConfirmingDelete(true)}
-						disabled={deleting || confirmingDelete}
-					>
-						Update resume
-					</button>
-					<button
-						type="button"
-						className="btn btn-outline-primary"
-						onClick={() => setReloadCount((n) => n + 1)}
-						disabled={deleting}
-					>
-						Reanalyze
-					</button>
+	if (!profile.hasResume && skills.length === 0) {
+		return (
+			<div className="page page-narrow empty-state">
+				<h1>Welcome to SkillPath</h1>
+				<p className="lead">
+					Start with your resume. We'll find your skills, you check the levels,
+					and then you choose the role you want to reach.
+				</p>
+				<div className="actions">
+					<Link className="btn btn-primary" to="/resume">
+						Add your resume
+					</Link>
+					<Link to="/skills">Add skills by hand</Link>
 				</div>
 			</div>
+		);
+	}
 
-			{resultSource === "saved" && (
-				<p className="text-muted small">Loaded saved analysis from Realtime Database.</p>
-			)}
+	return (
+		<div className="page">
+			<header className="dash-head">
+				<div>
+					<h1>Dashboard</h1>
+					<p className="muted">
+						{source
+							? `From ${resumeLabel(source.fileName)}, ${source.characterCount?.toLocaleString()} characters. The resume itself isn't stored.`
+							: "No resume yet. Your skills were added by hand."}
+					</p>
+				</div>
+				<div className="dash-actions">
+					<button
+						type="button"
+						className="btn btn-outline btn-small"
+						onClick={() =>
+							profile.hasResume
+								? setConfirmingDelete(true)
+								: navigate("/resume")
+						}
+						disabled={deleting || confirmingDelete}
+					>
+						{profile.hasResume ? "Replace resume" : "Add your resume"}
+					</button>
+				</div>
+			</header>
 
 			{confirmingDelete && (
-				<div
-					className="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2"
-					role="alert"
-				>
+				<div className="notice notice-error confirm">
 					<span>
-						Updating deletes your current resume. You'll then upload or type a
-						new one.
+						Replacing deletes the skills found in your current resume and the
+						levels you set for them. You'll then add a new one.
 					</span>
-					<div className="d-flex gap-2">
+					<span className="confirm-actions">
 						<button
 							type="button"
-							className="btn btn-sm btn-outline-secondary"
-							onClick={() => {
-								setConfirmingDelete(false);
-								setDeleteError("");
-							}}
+							className="link-button"
+							onClick={() => setConfirmingDelete(false)}
 							disabled={deleting}
 						>
 							Cancel
 						</button>
 						<button
 							type="button"
-							className="btn btn-sm btn-danger"
+							className="btn btn-primary btn-small"
 							onClick={replaceResume}
 							disabled={deleting}
 						>
 							{deleting ? "Deleting…" : "Delete and continue"}
 						</button>
-					</div>
+					</span>
 				</div>
 			)}
-			{deleteError && <SectionError message={deleteError} />}
+			{error && <Notice kind="error">{error}</Notice>}
 
-			{nothingLoaded ? (
-				// All three failed (usually: no resume uploaded yet), so show one message.
-				<>
-					<SectionError
-						message={
-							errors.text || errors.skills || errors.analysis || "No results."
-						}
-					/>
-					<Link to="/resume" className="btn btn-primary mt-3">
-						Upload or type a resume
-					</Link>
-				</>
-			) : (
-				<>
-			
-					
+			<dl className="stats stats-wide">
+				<div>
+					<dt>skills</dt>
+					<dd>{skills.length}</dd>
+				</div>
+				<div>
+					<dt>advanced or expert</dt>
+					<dd>{advanced}</dd>
+				</div>
+				<div>
+					<dt>years of experience</dt>
+					<dd>{analysis.yearsExperience ?? "–"}</dd>
+				</div>
+				<div>
+					<dt>highest education</dt>
+					<dd className="stat-text">{degree ?? "–"}</dd>
+				</div>
+			</dl>
 
-					<TargetJobCard target={target} error={targetError} />
-
-					{/* Skills */}
-					<div className="card shadow-sm mb-4">
-						<div className="card-header">Skills</div>
-						<div className="card-body">
-							{errors.skills ? (
-								<SectionError message={errors.skills} />
-							) : (skills?.length ?? 0) === 0 ? (
-								<p className="text-muted mb-0">No skills identified.</p>
-							) : (
-								<>
-									<div className="table-responsive">
-										<table className="table table-sm align-middle mb-0">
-											<thead>
-												<tr>
-													<th>Skill</th>
-													<th>Category</th>
-													<th style={{ width: "45%" }}>Estimated level</th>
-												</tr>
-											</thead>
-											<tbody>
-												{skills.map((skill) => (
-													<tr key={skill.skillId}>
-														<td>
-															<SkillEvidence
-																name={skill.name}
-																evidence={skill.evidence}
-															/>
-														</td>
-														<td className="text-muted">
-															{formatCategory(skill.category)}
-														</td>
-														<td>
-															<div className="d-flex align-items-center gap-2">
-																<div
-																	className="progress flex-grow-1"
-																	style={{ height: 8 }}
-																	role="progressbar"
-																	aria-label={`${skill.name} level`}
-																	aria-valuenow={skill.level}
-																	aria-valuemin={0}
-																	aria-valuemax={5}
-																>
-																	<div
-																		className="progress-bar"
-																		style={{ width: `${skill.level * 20}%` }}
-																	/>
-																</div>
-																<small
-																	className="text-muted"
-																	style={{ minWidth: 90 }}
-																>
-																	{LEVEL_LABELS[skill.level] ?? skill.level}
-																</small>
-															</div>
-														</td>
-													</tr>
+			<div className="dash-grid">
+				<section className="panel" aria-labelledby="dash-skills">
+					<div className="panel-head">
+						<h2 id="dash-skills">Your skills</h2>
+						<Link to="/skills">Edit your skills</Link>
+					</div>
+					{skills.length === 0 ? (
+						<p className="empty">No skills yet.</p>
+					) : (
+						<ul className="dash-skills">
+							{skills.map((s) => (
+								<li key={s.skillId}>
+									<div className="dash-skill-head">
+										<span>{s.name}</span>
+										<span className="muted small">
+											{LEVEL_LABELS[s.level]}
+											{s.added
+												? ", added by you"
+												: s.userSet
+													? ", set by you"
+													: ""}
+										</span>
+									</div>
+									<LevelBar current={s.level} />
+									{s.evidence?.length > 0 && (
+										<details className="skill-details">
+											<summary>Where we saw this</summary>
+											<div className="skill-details-body">
+												{s.evidence.map((line) => (
+													<blockquote key={line}>{line}</blockquote>
 												))}
-											</tbody>
-										</table>
-									</div>
-									<p className="text-muted small mt-3 mb-0">
-										Levels are estimated from how each skill is described in
-										your resume. Hover over or tap a skill to see where it was found.
-									</p>
-								</>
-							)}
+											</div>
+										</details>
+									)}
+								</li>
+							))}
+						</ul>
+					)}
+				</section>
+
+				<div className="dash-side">
+					<section className="panel" aria-labelledby="dash-target">
+						<div className="panel-head">
+							<h2 id="dash-target">Target role</h2>
+							<Link to="/goal">{latest ? "Change" : "Choose one"}</Link>
 						</div>
-					</div>
+						{latest ? (
+							<>
+								<p className="target-title">{latest.target?.title}</p>
+								<p className="target-ready">
+									<strong>{Math.round(latest.readiness ?? 0)}%</strong> ready
+								</p>
+								<div
+									className="meter"
+									role="progressbar"
+									aria-label="Readiness for the role"
+									aria-valuenow={Math.round(latest.readiness ?? 0)}
+									aria-valuemin={0}
+									aria-valuemax={100}
+								>
+									<span style={{ width: `${latest.readiness ?? 0}%` }} />
+								</div>
+								{gaps.length > 0 && (
+									<ul className="gap-list">
+										{gaps.slice(0, 4).map((g) => (
+											<li key={g.skillId}>
+												<span>{g.name}</span>
+												<span className="muted small">
+													{g.currentLabel} to {g.requiredLabel}
+												</span>
+											</li>
+										))}
+									</ul>
+								)}
+								<Link className="btn btn-primary btn-small" to="/training">
+									Open your pathway
+								</Link>
+							</>
+						) : (
+							<p className="muted">
+								You haven't chosen a role yet.{" "}
+								<Link to="/goal">Choose your goal</Link> to see how your skills
+								compare.
+							</p>
+						)}
+					</section>
 
-				
-
-					{/* Extracted text */}
-					<div className="card shadow-sm">
-						<div className="card-header">Resume Text</div>
-						<div className="card-body">
-							{errors.text ? (
-								<SectionError message={errors.text} />
+					{profile.hasResume && (
+						<section className="panel" aria-labelledby="dash-mentions">
+							<h2 id="dash-mentions">Mentioned in your resume</h2>
+							<h3 className="mini-title">Education</h3>
+							{analysis.educationDetails?.length ? (
+								<ul className="education-list">
+									{analysis.educationDetails.map((d) => (
+										<li
+											key={`${d.degree_level}-${d.degree}-${d.field}-${d.institution}`}
+										>
+											<span>
+												{[d.degree, d.field && `in ${d.field}`]
+													.filter(Boolean)
+													.join(" ")}
+											</span>
+											{(d.institution || d.graduation_date) && (
+												<span className="muted small">{educationNote(d)}</span>
+											)}
+										</li>
+									))}
+								</ul>
 							) : (
-								<details>
-									<summary>Show extracted text</summary>
-									<div
-										className="border rounded p-3 bg-light mt-3"
-										style={{
-											whiteSpace: "pre-wrap",
-											overflowWrap: "anywhere",
-											maxHeight: 400,
-											overflowY: "auto",
-										}}
-									>
-										{text?.text}
-									</div>
-								</details>
+								<p className="muted">
+									{analysis.education?.length
+										? analysis.education.join(", ")
+										: "No degrees found."}
+								</p>
 							)}
-						</div>
-					</div>
-				</>
-			)}
+							<h3 className="mini-title">Job titles</h3>
+							<p className="muted">
+								{analysis.possibleOccupations?.length
+									? analysis.possibleOccupations.join(", ")
+									: "None of our listed roles."}
+							</p>
+						</section>
+					)}
+				</div>
+			</div>
 		</div>
 	);
 };

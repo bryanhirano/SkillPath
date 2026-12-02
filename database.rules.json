@@ -5,6 +5,64 @@
 		"users": {
 			"$uid": {
 				".read": "auth != null && auth.uid === $uid",
+
+				"name": {
+					".write": "auth != null && auth.uid === $uid",
+					".validate": "newData.isString() && newData.val().length <= 200"
+				},
+				"email": {
+					".write": "auth != null && auth.uid === $uid",
+					".validate": "newData.isString() && newData.val().length <= 320"
+				},
+				"color": {
+					".write": "auth != null && auth.uid === $uid",
+					".validate": "newData.isString() && newData.val().length <= 50"
+				},
+				"phone": {
+					".write": "auth != null && auth.uid === $uid",
+					".validate": "newData.isString() && newData.val().length <= 50"
+				},
+
+				"resumeAnalysis": {
+					".write": "auth != null && auth.uid === $uid && !newData.exists()"
+				},
+				"resumeRevision": {
+					".write": "auth != null && auth.uid === $uid && !newData.exists()"
+				},
+				"resumePath": {
+					".write": "auth != null && auth.uid === $uid && !newData.exists()"
+				},
+				"resumeFileName": {
+					".write": "auth != null && auth.uid === $uid && !newData.exists()"
+				},
+				"resumeContentType": {
+					".write": "auth != null && auth.uid === $uid && !newData.exists()"
+				},
+				"resumeText": {
+					".write": "auth != null && auth.uid === $uid && !newData.exists()"
+				},
+
+				"skillLevels": {
+					".write": "auth != null && auth.uid === $uid",
+					"$skillId": {
+						".validate": "$skillId.length <= 100 && newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= 5"
+					}
+				},
+
+				"skillAddedAt": {
+					".write": "auth != null && auth.uid === $uid",
+					"$skillId": {
+						".validate": "$skillId.length <= 100 && newData.isNumber() && newData.val() <= now"
+					}
+				},
+
+				"dismissedPhrases": {
+					".write": "auth != null && auth.uid === $uid",
+					"$phrase": {
+						".validate": "$phrase.length <= 400 && newData.isBoolean()"
+					}
+				},
+
 				"profile": {
 					".write": false
 				},
@@ -16,43 +74,13 @@
 					"$analysisId": {
 						".write": "auth != null && auth.uid === $uid && root.child('users').child($uid).child('analyses').child($analysisId).exists()",
 						"$skillId": {
-							".validate": "newData.isNumber() && newData.val() <= now"
+							".validate": "$skillId.length <= 100 && newData.isNumber() && newData.val() <= now"
 						}
 					}
 				},
-				"resumePath": {
-					".write": "auth != null && auth.uid === $uid",
-					".validate": "newData.isString() && newData.val() === 'resume/' + $uid"				},
-				"resumeFileName": {
-					".write": "auth != null && auth.uid === $uid",
-					".validate": "newData.isString() && newData.val().length <= 255"
-				},
-				"resumeContentType": {
-					".write": "auth != null && auth.uid === $uid",
-					".validate": "newData.val() === 'application/pdf' || newData.val() === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'"
-				},
-				"resumeText": {
-					".write": "auth != null && auth.uid === $uid",
-					".validate": "newData.isString() && newData.val().length <= 100000"
-				},
+
 				"$other": {
 					".write": false
-				},
-				"name": {
-					".write": "auth != null && auth.uid === $uid",
-					".validate": "newData.isString() && newData.val().length <= 200"
-				},
-				"email": {
-					".write": "auth != null && auth.uid === $uid",
-					".validate": "newData.isString() && newData.val().length <= 254"
-				},
-				"color": {
-					".write": "auth != null && auth.uid === $uid",
-					".validate": "newData.isString() && newData.val().length <= 50"
-				},
-				"phone": {
-					".write": "auth != null && auth.uid === $uid",
-					".validate": "newData.isString() && newData.val().length <= 30"
 				}
 			}
 		}

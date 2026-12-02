@@ -1,34 +1,43 @@
-"""Authenticated Cloud Functions for resume text extraction."""
+"""Authenticated Cloud Functions that read a resume and save what they find.
 
-import io
-import time
+Resumes are never stored. The web app sends the file (or pasted text) inside
+the ``get_resume_dashboard`` request; it is read in memory, checked, analysed,
+and dropped when the request ends. Only the results are saved, under
+``users/<uid>/resumeAnalysis``: the skills found (with the short lines they
+were found in), education, the resume check and the file's name and length.
+"""
+
 import logging
 import re
-import zipfile
+import time
+import uuid
 
-from docx import Document
-from firebase_admin import db, initialize_app, storage
+from firebase_admin import db, initialize_app
 from firebase_functions import https_fn
 from firebase_functions.options import MemoryOption, set_global_options
-from google.api_core.exceptions import NotFound
-from pypdf import PdfReader
 
 from skillpath.catalog import load_catalog
-from skillpath.education import extract_education
+from skillpath.education import degree_names, extract_education
 from skillpath.extraction import (
     apply_level_overrides,
     extract_skills,
     get_default_tagger,
 )
+from skillpath.occupations import detect_occupations
+from skillpath.resume_check import NOT_RESUME, check_resume
+from skillpath.resume_input import ResumeInputError, read_resume
 from skillpath.text_extract import clean_text
 
 PROJECT_ID = "mynotes-ae8c6"
 DATABASE_URL = "https://mynotes-ae8c6-default-rtdb.firebaseio.com"
+# Resumes aren't stored here any more; the bucket is only used to delete
+# files an older version left behind when a user deletes their account.
 STORAGE_BUCKET = "mynotes-ae8c6.firebasestorage.app"
-RESUME_FOLDER = "resume"
-MAX_FILE_SIZE = 5 * 1024 * 1024
-MAX_TEXT_LENGTH = 100000
-MAX_PDF_PAGES = 50
+
+# Keys an older version of the app used to keep the resume itself (a pointer
+# to the Storage file, or the pasted text). They are cleared whenever results
+# are saved, so no copy of a resume is left in the database.
+LEGACY_RESUME_KEYS = ("resumePath", "resumeFileName", "resumeContentType", "resumeText")
 
 set_global_options(max_instances=10)
 initialize_app(
@@ -40,219 +49,22 @@ initialize_app(
 )
 
 # Imported after initialize_app() so these handlers share the configured app.
+# Firebase deploys the functions that main.py exposes, so they're imported here.
+# pylint: disable=wrong-import-position,unused-import
+from account import delete_my_account  # noqa: E402,F401
 from target_job import list_target_roles, select_target_role  # noqa: E402,F401
 
-
-def _resume_path(uid):
-    """Return the Storage path of a user's resume.
-
-    Resumes are stored as a single object named after the user's UID,
-    e.g. ``resume/yhC97aSmzhOHom9yyECqUkcXrGD2`` (no extension, no subfolder).
-    The path is built from the authenticated UID rather than read from the
-    database, so a caller can never point the function at another user's file.
-
-    Args:
-        uid: Firebase Authentication UID of the resume owner.
-
-    Returns:
-        The object path inside the configured bucket.
-    """
-    return f"{RESUME_FOLDER}/{uid}"
+# pylint: enable=wrong-import-position,unused-import
 
 
-def _extract_pdf_text(file_bytes):
-    """Extract text from a PDF, enforcing the configured page limit.
-
-    Args:
-        file_bytes: The PDF file contents.
-
-    Returns:
-        Text from non-empty pages, joined with newline separators.
-
-    Raises:
-        ValueError: If the PDF cannot be read or exceeds the page limit.
-    """
-    try:
-        reader = PdfReader(io.BytesIO(file_bytes))
-        page_count = len(reader.pages)
-    except Exception as error:
-        raise ValueError("The PDF could not be read.") from error
-
-    if page_count > MAX_PDF_PAGES:
-        raise ValueError("PDF exceeds the 50-page limit.")
-
-    paragraphs = []
-    for page in reader.pages:
-        page_text = page.extract_text() or ""
-        if page_text.strip():
-            paragraphs.append(page_text)
-    return "\n".join(paragraphs)
-
-
-def _extract_docx_text(file_bytes):
-    """Extract paragraph and table text from a DOCX document.
-
-    Args:
-        file_bytes: The DOCX file contents.
-
-    Returns:
-        Non-empty paragraph and table-cell text, joined by newlines.
-
-    Raises:
-        ValueError: If the contents cannot be read as a DOCX document.
-    """
-    try:
-        document = Document(io.BytesIO(file_bytes))
-    except Exception as error:
-        raise ValueError("The DOCX file could not be read.") from error
-
-    paragraphs = [
-        paragraph.text
-        for paragraph in document.paragraphs
-        if paragraph.text.strip()
-    ]
-    for table in document.tables:
-        for row in table.rows:
-            for cell in row.cells:
-                if cell.text.strip():
-                    paragraphs.append(cell.text)
-    return "\n".join(paragraphs)
-
-
-def _is_docx(file_bytes):
-    """Return whether the bytes are a ZIP archive containing a Word document."""
-    if not file_bytes.startswith(b"PK"):
-        return False
-    try:
-        with zipfile.ZipFile(io.BytesIO(file_bytes)) as archive:
-            return "word/document.xml" in archive.namelist()
-    except zipfile.BadZipFile:
-        return False
-
-
-def _download_resume(file_path):
-    """Download a resume from Firebase Storage if it is below the size limit.
-
-    Args:
-        file_path: The path of the resume object in the configured bucket.
-
-    Returns:
-        The downloaded resume contents.
-
-    Raises:
-        NotFound: If no object exists at the path.
-        ValueError: If the object's size is unavailable or reaches the limit.
-    """
-    bucket = storage.bucket(STORAGE_BUCKET)
-    blob = bucket.blob(file_path)
-    blob.reload()
-
-    if blob.size is None or blob.size >= MAX_FILE_SIZE:
-        raise ValueError("Resume must be smaller than the 5 MB limit.")
-
-    file_bytes = blob.download_as_bytes(if_generation_match=blob.generation)
-    if len(file_bytes) >= MAX_FILE_SIZE:
-        raise ValueError("Resume must be smaller than the 5 MB limit.")
-    return file_bytes
-
-
-def _extract_document_text(file_bytes):
-    """Detect PDF or DOCX from the file contents and extract its text.
-
-    The stored object has no file extension and its metadata may not carry a
-    reliable content type, so the format is identified from the file's own
-    signature instead.
-
-    Args:
-        file_bytes: The uploaded document contents.
-
-    Returns:
-        A tuple of the detected extension ("pdf" or "docx") and the extracted,
-        trimmed document text.
-
-    Raises:
-        ValueError: If the format, contents, or text length is invalid.
-    """
-    if file_bytes.startswith(b"%PDF-"):
-        file_type = "pdf"
-        text = _extract_pdf_text(file_bytes)
-    elif _is_docx(file_bytes):
-        file_type = "docx"
-        text = _extract_docx_text(file_bytes)
-    else:
-        raise ValueError("Only PDF and DOCX resumes are supported.")
-
-    text = text.strip()
-    if len(text) > MAX_TEXT_LENGTH:
-        raise ValueError("Extracted resume text exceeds the 100,000 character limit.")
-    return file_type, text
-
-
-def _load_typed_resume(uid):
-    """Return the user's typed resume text, or None if they have not typed one.
-
-    The web app clears ``users/<uid>/resumeText`` whenever a file is uploaded,
-    so a typed resume here is always newer than any uploaded file.
-    """
-    typed_text = db.reference(f"users/{uid}/resumeText").get()
-    if not isinstance(typed_text, str) or not typed_text.strip():
-        return None
-    typed_text = typed_text.strip()
-    if len(typed_text) > MAX_TEXT_LENGTH:
+def _require_uid(request: https_fn.CallableRequest) -> str:
+    """Return the caller's UID, or refuse the request if they aren't signed in."""
+    if request.auth is None:
         raise https_fn.HttpsError(
-            code=https_fn.FunctionsErrorCode.INVALID_ARGUMENT,
-            message="Resume text exceeds the 100,000 character limit.",
+            code=https_fn.FunctionsErrorCode.UNAUTHENTICATED,
+            message="Please sign in first.",
         )
-    return typed_text
-
-
-def _load_resume_text(uid):
-    """Load the authenticated user's resume: typed text, else the uploaded file.
-
-    Args:
-        uid: Firebase Authentication UID of the resume owner.
-
-    Returns:
-        A tuple containing a display file name and the extracted text.
-
-    Raises:
-        https_fn.HttpsError: If the file is missing, invalid, or its contents
-            cannot be extracted.
-    """
-    typed_text = _load_typed_resume(uid)
-    if typed_text:
-        return "Typed resume", typed_text
-
-    file_path = _resume_path(uid)
-
-    try:
-        file_bytes = _download_resume(file_path)
-        file_type, extracted_text = _extract_document_text(file_bytes)
-    except NotFound as error:
-        raise https_fn.HttpsError(
-            code=https_fn.FunctionsErrorCode.NOT_FOUND,
-            message="No uploaded resume was found.",
-        ) from error
-    except ValueError as error:
-        logging.warning("Resume validation failed: %s", error)
-        raise https_fn.HttpsError(
-            code=https_fn.FunctionsErrorCode.INVALID_ARGUMENT,
-            message=str(error),
-        ) from error
-    except Exception as error:
-        logging.exception("Resume extraction failed.")
-        raise https_fn.HttpsError(
-            code=https_fn.FunctionsErrorCode.INTERNAL,
-            message="Resume extraction failed.",
-        ) from error
-
-    if not extracted_text:
-        raise https_fn.HttpsError(
-            code=https_fn.FunctionsErrorCode.FAILED_PRECONDITION,
-            message="The resume contains no extractable text.",
-        )
-
-    return f"resume.{file_type}", extracted_text
+    return request.auth.uid
 
 
 def _load_level_overrides(uid):
@@ -269,58 +81,17 @@ def _load_level_overrides(uid):
     return overrides if isinstance(overrides, dict) else {}
 
 
+# Only reads saved results, so the default memory is enough.
 @https_fn.on_call()
-def extract_resume_text(request: https_fn.CallableRequest):
-    """Return extracted text from the authenticated caller's uploaded resume.
-
-    Args:
-        request: The Firebase callable request, including authentication data.
-
-    Returns:
-        A mapping with success status, file name, extracted text, and
-        character count.
-
-    Raises:
-        https_fn.HttpsError: If the caller is unauthenticated or the resume
-            file or extracted text is invalid.
-    """
-    if request.auth is None:
-        raise https_fn.HttpsError(
-            code=https_fn.FunctionsErrorCode.UNAUTHENTICATED,
-            message="Please sign in first.",
-        )
-
-    file_name, extracted_text = _load_resume_text(request.auth.uid)
-    return {
-        "status": "success",
-        "fileName": file_name,
-        "text": extracted_text,
-        "characterCount": len(extracted_text),
-    }
-
-
-# Loads two BERT models (about 430 MB each), so it needs far more than the
-# default 256 MB. One request per instance keeps a single model copy per request.
-@https_fn.on_call(
-    memory=MemoryOption.GB_4,
-    cpu=2,
-    concurrency=1,
-    timeout_sec=300,
-)
 def identify_resume_skills(request: https_fn.CallableRequest):
-    """Identify skills in the caller's resume using the SkillPath engine.
+    """Return the skills saved from the caller's last resume.
 
-    The resume text is cleaned and capped by ``skillpath.text_extract`` and
-    then matched against the skill catalog in ``skillpath/data`` by name, alias
-    and phrase pattern. The JobBERT taggers then add skill phrases those miss.
-    If the models cannot be loaded (or ``SKILLPATH_NER=off``), the catalog
-    matcher runs alone and ``model`` is ``"taxonomy-only"``.
+    The resume itself isn't kept, so this reads the saved results; a new
+    resume is analysed by ``get_resume_dashboard``. Levels the user set on
+    the Skills page (``users/<uid>/skillLevels``) replace the estimates.
 
     Args:
         request: The Firebase callable request, including authentication data.
-
-    Levels the user set on the Skills page (``users/<uid>/skillLevels``)
-    replace the estimates.
 
     Returns:
         A mapping with success status and the identified skills, each with
@@ -332,55 +103,21 @@ def identify_resume_skills(request: https_fn.CallableRequest):
         ``model``: which tagger ran.
 
     Raises:
-        https_fn.HttpsError: If the caller is unauthenticated, the resume is
-            missing or invalid, or skill extraction fails.
+        https_fn.HttpsError: If the caller is unauthenticated or no resume
+            has been analysed yet.
     """
-    if request.auth is None:
-        raise https_fn.HttpsError(
-            code=https_fn.FunctionsErrorCode.UNAUTHENTICATED,
-            message="Please sign in first.",
-        )
-
-    snapshot, _ = _get_or_build_resume_dashboard(request.auth.uid)
+    uid = _require_uid(request)
+    snapshot = _saved_dashboard(uid)
     return {
         "status": "success",
-        "skills": apply_level_overrides(
-            snapshot["skills"], _load_level_overrides(request.auth.uid)
-        ),
+        "skills": apply_level_overrides(snapshot["skills"], _load_level_overrides(uid)),
         "unmapped": snapshot.get("unmapped", []),
         "model": snapshot.get("model", "taxonomy-only"),
     }
 
 
-@https_fn.on_call()
-def analyze_resume(request: https_fn.CallableRequest):
-    """Identify resume skills, education, experience, and occupations.
-
-    Analysis uses a rule-based keyword catalog and is intended as a
-    preliminary aid, not an AI-generated career recommendation.
-
-    Args:
-        request: The Firebase callable request, including authentication data.
-
-    Returns:
-        A mapping with the file name, identified skills, education, years of
-        experience, possible occupations, and skill count.
-
-    Raises:
-        https_fn.HttpsError: If the caller is unauthenticated or the resume
-            file or extracted text is invalid. """
-    if request.auth is None:
-        raise https_fn.HttpsError(
-            code=https_fn.FunctionsErrorCode.UNAUTHENTICATED,
-            message="Please sign in first.",
-        )
-
-    file_name, resume_text = _load_resume_text(request.auth.uid)
-    return _analyze_resume_text(file_name, resume_text)
-
-
 def _analyze_resume_text(file_name: str, resume_text: str) -> dict:
-    """Run the existing rule-based analysis on already extracted text."""
+    """Rule-based summary of the resume: keyword skills, degrees, years of experience, past jobs."""
     skills_catalog = {
         "Bookkeeping": ["bookkeeping", "bookkeeper"],
         "Accounting": ["accounting"],
@@ -422,18 +159,10 @@ def _analyze_resume_text(file_name: str, resume_text: str) -> dict:
         if any(contains_keyword(keyword) for keyword in keywords)
     ]
 
+    # One record per degree (field, school, dates), read from the Education
+    # section when there is one; the summary list is built from the same records.
     education_details = extract_education(resume_text)
-    education_labels = {
-        "doctorate": "Doctorate",
-        "master": "Master's Degree",
-        "bachelor": "Bachelor's Degree",
-        "associate": "Associate Degree",
-    }
-    education = [
-        label
-        for level, label in education_labels.items()
-        if any(detail["degree_level"] == level for detail in education_details)
-    ]
+    education = degree_names(education_details)
 
     experience_match = re.search(
         r"\b(\d{1,2})\s*\+?\s*years?\s+(?:of\s+)?experience\b",
@@ -444,21 +173,8 @@ def _analyze_resume_text(file_name: str, resume_text: str) -> dict:
         int(experience_match.group(1)) if experience_match else None
     )
 
-    occupation_keywords = {
-        "Bookkeeper": ["bookkeeper", "bookkeeping"],
-        "Accountant": ["accountant"],
-        "Administrative Assistant": ["administrative assistant"],
-        "Financial Analyst": ["financial analyst"],
-        "Software Developer": ["software developer"],
-        "Project Manager": ["project manager"],
-        "Data Analyst": ["data analyst"],
-        "Cybersecurity Analyst": ["cybersecurity analyst"],
-    }
-    possible_occupations = [
-        occupation
-        for occupation, keywords in occupation_keywords.items()
-        if any(contains_keyword(keyword) for keyword in keywords)
-    ]
+    # Target jobs from roles.json (their titles and aliases) mentioned in the resume.
+    possible_occupations = detect_occupations(resume_text, load_catalog())
 
     return {
         "status": "success",
@@ -474,41 +190,127 @@ def _analyze_resume_text(file_name: str, resume_text: str) -> dict:
 
 
 # Increment this when the saved dashboard shape or extraction logic changes.
-DASHBOARD_CACHE_VERSION = 1
+# Version 1 also saved the full resume text; version 2 saves only results.
+DASHBOARD_CACHE_VERSION = 2
 
 
-def _resume_revision(uid: str) -> str:
-    """Resume version written by the upload UI; legacy resumes use a sentinel."""
-    revision = db.reference(f"users/{uid}/resumeRevision").get()
-    return revision if isinstance(revision, str) and revision else "legacy"
+def _not_found() -> https_fn.HttpsError:
+    """The error for "nothing analysed yet": the web app sends the user to the upload page."""
+    return https_fn.HttpsError(
+        code=https_fn.FunctionsErrorCode.NOT_FOUND,
+        message="No resume has been read yet. Upload your resume to find your skills.",
+    )
 
 
-def _get_or_build_resume_dashboard(uid: str, force: bool = False) -> tuple[dict, bool]:
-    """Read one user's cached analysis or build it once from their resume.
+def _not_a_resume_error(check: dict) -> https_fn.HttpsError:
+    """Stop before the skill reader runs, saying why; the learner can override."""
+    reasons = " ".join(check["reasons"])
+    return https_fn.HttpsError(
+        code=https_fn.FunctionsErrorCode.FAILED_PRECONDITION,
+        message=f"This doesn't look like a resume. {reasons}".strip(),
+        details={
+            "reason": "not_a_resume",
+            "reasons": check["reasons"],
+            "score": check["score"],
+        },
+    )
 
-    The cache contains model estimates, not user-edited levels, so overrides
-    remain current without rerunning BERT. Never trust a client-supplied UID.
+
+def _is_current(saved) -> bool:
+    """Whether saved results have the current shape (and so contain no resume text)."""
+    return (
+        isinstance(saved, dict)
+        and saved.get("cacheVersion") == DASHBOARD_CACHE_VERSION
+        and isinstance(saved.get("skills", []), list)
+        and isinstance(saved.get("source"), dict)
+        and isinstance(saved.get("analysis"), dict)
+    )
+
+
+def _without_resume_text(saved: dict) -> dict:
+    """Turn version-1 results into version 2 by dropping the copy of the resume text."""
+    old_text = saved.get("text") if isinstance(saved.get("text"), dict) else {}
+    upgraded = {key: value for key, value in saved.items() if key != "text"}
+    upgraded["cacheVersion"] = DASHBOARD_CACHE_VERSION
+    if not isinstance(upgraded.get("skills"), list):
+        upgraded["skills"] = []
+    upgraded["source"] = {
+        "fileName": old_text.get("fileName") or "resume",
+        "characterCount": old_text.get("characterCount") or 0,
+    }
+    return upgraded
+
+
+def _save_results(uid: str, snapshot: dict) -> None:
+    """Save the results and clear any resume an older app version left behind.
+
+    One multi-path update, so the results and the cleanup land together.
+    Admin SDK: the database rules only let the client delete these keys.
     """
-    revision = _resume_revision(uid)
-    cached_ref = db.reference(f"users/{uid}/resumeAnalysis")
-    cached = cached_ref.get()
-    if (
-        not force
-        and isinstance(cached, dict)
-        and cached.get("cacheVersion") == DASHBOARD_CACHE_VERSION
-        and cached.get("resumeRevision") == revision
-        and (cached.get("skills") is None or isinstance(cached.get("skills"), list))
-        and isinstance(cached.get("text"), dict)
-        and isinstance(cached.get("analysis"), dict)
-    ):
-        cached["skills"] = cached.get("skills") or []
-        return cached, True
+    updates = dict.fromkeys(LEGACY_RESUME_KEYS)
+    updates["resumeAnalysis"] = snapshot
+    updates["resumeRevision"] = snapshot.get("resumeRevision") or uuid.uuid4().hex
+    db.reference(f"users/{uid}").update(updates)
 
-    file_name, resume_text = _load_resume_text(uid)
+
+def _saved_dashboard(uid: str) -> dict:
+    """Return the saved results, upgrading old ones that still hold resume text.
+
+    Raises:
+        https_fn.HttpsError: NOT_FOUND if no resume has been analysed.
+    """
+    saved = db.reference(f"users/{uid}/resumeAnalysis").get()
+    if _is_current(saved):
+        saved["skills"] = saved.get("skills") or []
+        return saved
+    # Results from version 1 still contain the resume text: drop it and keep the rest.
+    if isinstance(saved, dict) and isinstance(saved.get("analysis"), dict):
+        upgraded = _without_resume_text(saved)
+        _save_results(uid, upgraded)
+        return upgraded
+    # Nothing usable: also clear any resume text an older version stored.
+    db.reference(f"users/{uid}").update(dict.fromkeys(LEGACY_RESUME_KEYS))
+    raise _not_found()
+
+
+def _resume_from_request(payload) -> tuple[str, str]:
+    """Read the resume sent with the request, turning problems into user-facing errors."""
     try:
-        extracted = extract_skills(
-            clean_text(resume_text), load_catalog(), get_default_tagger()
-        )
+        return read_resume(payload)
+    except ResumeInputError as error:
+        # Only the reason is logged, never the resume.
+        logging.info("Resume not readable: %s", error)
+        raise https_fn.HttpsError(
+            code=https_fn.FunctionsErrorCode.INVALID_ARGUMENT,
+            message=str(error),
+        ) from error
+    except Exception as error:
+        logging.exception("Reading the resume failed.")
+        raise https_fn.HttpsError(
+            code=https_fn.FunctionsErrorCode.INTERNAL,
+            message="We couldn't read that file. Try again, or paste your resume.",
+        ) from error
+
+
+def _analyze_new_resume(uid: str, payload, accept_non_resume: bool) -> dict:
+    """Check and analyse the resume in ``payload``, save the results and return them.
+
+    Before the (expensive) skill reader runs, the text is checked to see if it
+    looks like a resume. A clear "not a resume" stops here with the reasons,
+    unless ``accept_non_resume`` is set because the learner chose to continue
+    (the web app then sends the same file again).
+    """
+    file_name, resume_text = _resume_from_request(payload)
+    catalog = load_catalog()
+    check = check_resume(resume_text, catalog)
+    if check["verdict"] == NOT_RESUME and not accept_non_resume:
+        logging.info("Upload doesn't look like a resume (score %s).", check["score"])
+        raise _not_a_resume_error(check)
+
+    revision_ref = db.reference(f"users/{uid}/resumeRevision")
+    revision_before = revision_ref.get()
+    try:
+        extracted = extract_skills(clean_text(resume_text), catalog, get_default_tagger())
     except Exception as error:
         logging.exception("Skill extraction failed.")
         raise https_fn.HttpsError(
@@ -516,32 +318,38 @@ def _get_or_build_resume_dashboard(uid: str, force: bool = False) -> tuple[dict,
             message="Skill identification failed.",
         ) from error
 
-    # Do not save results for an older resume if it changed during inference.
-    if _resume_revision(uid) != revision:
+    # Another upload finished while this one was being read: keep the newer one.
+    if revision_ref.get() != revision_before:
         raise https_fn.HttpsError(
             code=https_fn.FunctionsErrorCode.ABORTED,
-            message="The resume changed during analysis. Please try again.",
+            message="A newer resume was added while this one was being read.",
         )
 
     snapshot = {
         "cacheVersion": DASHBOARD_CACHE_VERSION,
-        "resumeRevision": revision,
+        "resumeRevision": uuid.uuid4().hex,
         "generatedAt": int(time.time() * 1000),
-        "text": {
-            "status": "success",
-            "fileName": file_name,
-            "text": resume_text,
-            "characterCount": len(resume_text),
-        },
+        # What was read, but not the text itself.
+        "source": {"fileName": file_name, "characterCount": len(resume_text)},
         "skills": extracted["skills"],  # raw estimates; user overrides applied on read
         "unmapped": extracted.get("unmapped", []),
         "model": extracted.get("model", "taxonomy-only"),
         "analysis": _analyze_resume_text(file_name, resume_text),
+        # How much the text looked like a resume, and whether the learner
+        # chose to continue after a "not a resume" result.
+        "resumeCheck": {
+            "verdict": check["verdict"],
+            "score": check["score"],
+            "reasons": check["reasons"],
+            "accepted": check["verdict"] == NOT_RESUME and accept_non_resume,
+        },
     }
-    cached_ref.set(snapshot)  # Admin SDK: only server can create this record.
-    return snapshot, False
+    _save_results(uid, snapshot)
+    return snapshot
 
 
+# Loads two BERT models (about 430 MB each), so it needs far more than the
+# default 256 MB. One request per instance keeps a single model copy per request.
 @https_fn.on_call(
     memory=MemoryOption.GB_4,
     cpu=2,
@@ -549,21 +357,30 @@ def _get_or_build_resume_dashboard(uid: str, force: bool = False) -> tuple[dict,
     timeout_sec=300,
 )
 def get_resume_dashboard(request: https_fn.CallableRequest):
-    """Return persisted dashboard results; analyze only a new/changed resume."""
-    if request.auth is None:
-        raise https_fn.HttpsError(
-            code=https_fn.FunctionsErrorCode.UNAUTHENTICATED,
-            message="Please sign in first.",
-        )
+    """Analyse a new resume, or return the results saved from the last one.
+
+    data = {resume?: {fileName, file} | {text}, acceptNonResume?: bool}
+
+    - With ``resume``: the file (base64) or pasted text is read in memory,
+      checked, analysed and its results saved. The resume itself is not kept.
+    - Without it: the saved results are returned (NOT_FOUND if there are none).
+
+    acceptNonResume=true means the learner saw "This doesn't look like a
+    resume" and chose to continue with the same document.
+    """
+    uid = _require_uid(request)
     data = request.data if isinstance(request.data, dict) else {}
-    snapshot, cached = _get_or_build_resume_dashboard(
-        request.auth.uid, force=data.get("force") is True
-    )
+    if "resume" in data:
+        snapshot = _analyze_new_resume(
+            uid, data["resume"], accept_non_resume=data.get("acceptNonResume") is True
+        )
+        cached = False
+    else:
+        snapshot = _saved_dashboard(uid)
+        cached = True
     return {
         "status": "success",
         **snapshot,
-        "skills": apply_level_overrides(
-            snapshot["skills"], _load_level_overrides(request.auth.uid)
-        ),
+        "skills": apply_level_overrides(snapshot["skills"], _load_level_overrides(uid)),
         "cached": cached,
     }

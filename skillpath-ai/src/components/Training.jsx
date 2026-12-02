@@ -1,427 +1,377 @@
-import { getFunctions, httpsCallable } from "firebase/functions";
 import { useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
-import "../backend/firebase.jsx"; // makes sure the Firebase app is initialized
-import { getSavedResumeDashboard } from "../backend/resumeDashboard.js";
+import { loadPathway, saveStepDone } from "../backend/skills.js";
+import Loading from "./Loading.jsx";
+import ReadinessChart from "./ReadinessChart.jsx";
+import { LevelBar, Notice } from "./ui.jsx";
 
 /**
- * Training plan for the user's target job.
- *
- * Reads the latest analysis saved by `select_target_role` (via
- * `list_target_roles`). Its `pathway` comes from skillpath/pathway.py: ordered,
- * prerequisite-aware steps, each with curated resources from resources.json and
- * a hands-on project. Changing the study preferences re-runs
- * `select_target_role` with the user's current resume skills.
+ * The pathway: the latest analysis saved by select_target_role. If the
+ * learner changed their skills since it was built, loadPathway rebuilds it
+ * first, so the plan always matches the Skills page. Steps come from
+ * skillpath/pathway.py, grouped into up to three phases. Steps marked done
+ * are saved under users/{uid}/progress/{analysisId}.
  */
 
-const call = (name, data) =>
-	httpsCallable(getFunctions(), name, { timeout: 300000 })(data).then(({ data: d }) => d);
-
-const PACES = [
-	{ id: "slow", label: "Relaxed" },
-	{ id: "steady", label: "Steady" },
-	{ id: "fast", label: "Fast" },
-];
-// Must match pathway.FORMATS.
-const FORMATS = [
-	{ id: "course", label: "Courses" },
-	{ id: "interactive", label: "Interactive" },
-	{ id: "docs", label: "Documentation" },
-	{ id: "book", label: "Books" },
-	{ id: "certification", label: "Certifications" },
-	{ id: "project", label: "Projects" },
-];
-const DEFAULT_PREFS = {
-	hoursPerWeek: 6,
-	pace: "steady",
-	formats: [],
-	freeOnly: false,
+const FORMAT_LABELS = {
+	course: "Course",
+	interactive: "Interactive",
+	docs: "Docs",
+	book: "Book",
+	certification: "Certification",
+	project: "Hands-on",
 };
 
-// Course catalogs searched for every step, so each skill has somewhere to learn
-// even when resources.json has no curated entry for it.
-const SEARCH_SITES = [
-	{ name: "Coursera", url: (q) => `https://www.coursera.org/search?query=${q}` },
-	{ name: "edX", url: (q) => `https://www.edx.org/search?q=${q}` },
-	{
-		name: "YouTube",
-		url: (q) => `https://www.youtube.com/results?search_query=${q}+tutorial`,
-	},
-];
+const monthYear = (iso, weeks) => {
+	const start = iso ? new Date(iso) : new Date();
+	if (Number.isNaN(start.getTime())) return null;
+	const end = new Date(start.getTime() + weeks * 7 * 24 * 60 * 60 * 1000);
+	return end.toLocaleDateString(undefined, { month: "short", year: "numeric" });
+};
 
-const weeksLabel = (step) =>
-	step.startWeek === step.endWeek
-		? `Week ${step.endWeek}`
-		: `Weeks ${step.startWeek}–${step.endWeek}`;
-
-const ResourceItem = ({ resource }) => {
+const Resource = ({ resource }) => {
 	const isProject = resource.format === "project" && !resource.url;
 	return (
-		<li className="list-group-item d-flex justify-content-between align-items-start gap-3">
-			<div>
+		<li className="resource">
+			<div className="resource-main">
 				{resource.url ? (
 					<a href={resource.url} target="_blank" rel="noopener noreferrer">
 						{resource.title}
 					</a>
 				) : (
-					<span>{resource.title}</span>
+					<span className={isProject ? "resource-project" : ""}>
+						{resource.title}
+					</span>
 				)}
-				<div className="text-muted small">
+				<span className="resource-meta">
 					{resource.provider}
-					{resource.hours ? ` · about ${resource.hours} h` : ""}
-				</div>
-			</div>
-			<div className="text-nowrap">
-				<span className="badge bg-secondary-subtle text-secondary-emphasis me-1">
-					{isProject ? "hands-on" : resource.format}
+					{resource.hours ? `, about ${Math.round(resource.hours)} h` : ""}
 				</span>
-				<span
-					className={`badge ${
-						resource.cost === "free"
-							? "bg-success-subtle text-success-emphasis"
-							: "bg-warning-subtle text-warning-emphasis"
-					}`}
-				>
-					{resource.cost === "free" ? "free" : resource.cost}
+			</div>
+			<div className="resource-tags">
+				<span className="tag">
+					{FORMAT_LABELS[resource.format] ?? resource.format}
+				</span>
+				<span className={`tag ${resource.cost === "free" ? "tag-free" : ""}`}>
+					{resource.cost === "free" ? "Free" : resource.cost}
 				</span>
 			</div>
 		</li>
 	);
 };
 
-const StepCard = ({ step }) => {
-	const resources = step.resources ?? [];
-	const curated = resources.filter((r) => r.url);
-	const query = encodeURIComponent(step.name);
-	return (
-		<div className="card shadow-sm mb-3">
-			<div className="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-				<span>
-					<span className="badge bg-primary me-2">{step.order}</span>
-					<span className="fw-semibold">{step.name}</span>
-					<span className="text-muted ms-2 small">
-						{step.fromLabel} → {step.toLabel}
-					</span>
-				</span>
-				<span className="text-muted small">
-					{weeksLabel(step)} · {step.hours} h
-				</span>
-			</div>
-			<div className="card-body">
-				<p className="mb-3">{step.reason}</p>
-				<div className="small text-muted mb-1">Where to train</div>
-				<ul className="list-group mb-2">
-					{resources.map((r) => (
-						<ResourceItem key={r.id} resource={r} />
+const StepCard = ({ step, done, onToggle, busy }) => (
+	<li className={`route-step ${done ? "is-done" : ""}`}>
+		<span className="route-marker" aria-hidden="true" />
+		<article className="step-card">
+			<header className="step-head">
+				<div>
+					<h4 className="step-name">{step.name}</h4>
+					<p className="step-levels">
+						{step.fromLabel} to <strong>{step.toLabel}</strong>
+					</p>
+				</div>
+				<div className="step-time">
+					<strong>
+						{step.startWeek === step.endWeek
+							? `Week ${step.endWeek}`
+							: `Weeks ${step.startWeek}–${step.endWeek}`}
+					</strong>
+					<span>about {step.hours} hours</span>
+				</div>
+			</header>
+			<p className="step-reason">{step.reason}</p>
+			{step.resources?.length > 0 && (
+				<ul className="resources">
+					{step.resources.map((r) => (
+						<Resource key={r.id} resource={r} />
 					))}
 				</ul>
-				<div className="small">
-					<span className="text-muted">
-						{curated.length === 0
-							? "No curated course yet for this skill. Search: "
-							: "More options: "}
-					</span>
-					{SEARCH_SITES.map((site, i) => (
-						<span key={site.name}>
-							{i > 0 && " · "}
-							<a href={site.url(query)} target="_blank" rel="noopener noreferrer">
-								{site.name}
-							</a>
-						</span>
-					))}
-				</div>
-			</div>
-		</div>
-	);
-};
+			)}
+			<footer className="step-foot">
+				<label className="done-toggle">
+					<input
+						type="checkbox"
+						checked={done}
+						onChange={onToggle}
+						disabled={busy}
+					/>
+					{done ? "Done" : "Mark as done"}
+				</label>
+			</footer>
+		</article>
+	</li>
+);
 
-const PreferencesForm = ({ initial, busy, onSubmit }) => {
-	const [prefs, setPrefs] = useState(initial);
-	useEffect(() => setPrefs(initial), [initial]);
-	const hours = Number(prefs.hoursPerWeek);
-	const valid = Number.isFinite(hours) && hours >= 1 && hours <= 40;
-
-	const toggleFormat = (id) =>
-		setPrefs((p) => ({
-			...p,
-			formats: p.formats.includes(id)
-				? p.formats.filter((f) => f !== id)
-				: [...p.formats, id],
-		}));
-
+const WhereYouStand = ({ analysis }) => {
+	const rows = [...(analysis.gaps ?? []), ...(analysis.strengths ?? [])];
 	return (
-		<form
-			className="card shadow-sm mb-4"
-			onSubmit={(e) => {
-				e.preventDefault();
-				if (valid && !busy) onSubmit({ ...prefs, hoursPerWeek: hours });
-			}}
-		>
-			<div className="card-header">Study preferences</div>
-			<div className="card-body">
-				<div className="row g-3 align-items-end">
-					<div className="col-sm-4">
-						<label htmlFor="pref-hours" className="form-label">
-							Hours per week
-						</label>
-						<input
-							id="pref-hours"
-							type="number"
-							min={1}
-							max={40}
-							className={`form-control ${valid ? "" : "is-invalid"}`}
-							value={prefs.hoursPerWeek}
-							onChange={(e) =>
-								setPrefs((p) => ({ ...p, hoursPerWeek: e.target.value }))
-							}
-						/>
-						<div className="invalid-feedback">Between 1 and 40.</div>
-					</div>
-					<div className="col-sm-4">
-						<label htmlFor="pref-pace" className="form-label">
-							Learning pace
-						</label>
-						<select
-							id="pref-pace"
-							className="form-select"
-							value={prefs.pace}
-							onChange={(e) => setPrefs((p) => ({ ...p, pace: e.target.value }))}
-						>
-							{PACES.map((p) => (
-								<option key={p.id} value={p.id}>
-									{p.label}
-								</option>
-							))}
-						</select>
-					</div>
-					<div className="col-sm-4">
-						<div className="form-check">
-							<input
-								id="pref-free"
-								type="checkbox"
-								className="form-check-input"
-								checked={prefs.freeOnly}
-								onChange={(e) =>
-									setPrefs((p) => ({ ...p, freeOnly: e.target.checked }))
-								}
+		<section className="stand" aria-labelledby="stand-title">
+			<h2 id="stand-title">Where you stand</h2>
+			<p className="muted">Each skill the role needs, on a five-level scale.</p>
+			<ul className="stand-list">
+				{rows.map((row) => {
+					const toGo = Math.max(0, row.required - row.current);
+					return (
+						<li key={row.skillId}>
+							<div className="stand-head">
+								<span className="stand-name">{row.name}</span>
+								<span className="stand-gap">
+									{toGo === 0
+										? "Meets it"
+										: `${toGo} level${toGo === 1 ? "" : "s"} to go`}
+								</span>
+							</div>
+							<LevelBar
+								current={row.current}
+								required={row.required}
+								label={`${row.name}: ${row.currentLabel} now, ${row.requiredLabel} needed`}
 							/>
-							<label htmlFor="pref-free" className="form-check-label">
-								Free resources only
-							</label>
-						</div>
-					</div>
-				</div>
-				<div className="mt-3">
-					<div className="form-label mb-1">I prefer to learn with</div>
-					{FORMATS.map((f) => (
-						<div key={f.id} className="form-check form-check-inline">
-							<input
-								id={`pref-format-${f.id}`}
-								type="checkbox"
-								className="form-check-input"
-								checked={prefs.formats.includes(f.id)}
-								onChange={() => toggleFormat(f.id)}
-							/>
-							<label htmlFor={`pref-format-${f.id}`} className="form-check-label">
-								{f.label}
-							</label>
-						</div>
-					))}
-				</div>
-				<button type="submit" className="btn btn-primary mt-3" disabled={!valid || busy}>
-					{busy ? "Building your plan…" : "Update training plan"}
-				</button>
+						</li>
+					);
+				})}
+			</ul>
+			<div className="legend small">
+				<span>
+					<i className="legend-have" /> Your level
+				</span>
+				<span>
+					<i className="legend-need" /> Still to learn
+				</span>
 			</div>
-		</form>
+		</section>
 	);
 };
 
 const Training = () => {
 	const uid = useSelector((state) => state.authedUser);
-	const [loading, setLoading] = useState(true);
+	const [data, setData] = useState(null);
 	const [error, setError] = useState("");
-	const [savedTarget, setSavedTarget] = useState(null);
-	const [analysis, setAnalysis] = useState(null);
-	const [building, setBuilding] = useState(false);
-	const [buildError, setBuildError] = useState("");
+	const [progress, setProgress] = useState({});
+	const [busyStep, setBusyStep] = useState(null);
+	const [rebuilding, setRebuilding] = useState(false);
 
 	useEffect(() => {
 		if (!uid) return;
 		let cancelled = false;
-		setLoading(true);
-		setError("");
-		call("list_target_roles")
-			.then((data) => {
+		loadPathway(uid, { onRebuild: () => !cancelled && setRebuilding(true) })
+			.then((result) => {
 				if (cancelled) return;
-				const saved = data?.savedTarget ?? null;
-				const latest = data?.latestAnalysis ?? null;
-				setSavedTarget(saved);
-				// Only use the plan if it was built for the job currently selected.
-				setAnalysis(
-					saved && latest?.target?.title === saved.resolvedTitle ? latest : null,
-				);
+				setData(result);
+				setProgress(result.progress);
+				setRebuilding(false);
 			})
 			.catch((err) => {
-				console.error("list_target_roles failed:", err);
-				if (!cancelled) setError("Your training plan couldn't be loaded. Please reload the page.");
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
+				if (!cancelled)
+					setError(err?.message || "Your pathway couldn't be loaded.");
 			});
 		return () => {
 			cancelled = true;
 		};
 	}, [uid]);
 
-	// Re-run the analysis with the current resume skills and these preferences.
-	const buildPlan = async (preferences) => {
-		setBuilding(true);
-		setBuildError("");
+	const analysis = data?.analysis;
+	const pathway = analysis?.pathway;
+	const steps = useMemo(() => pathway?.steps ?? [], [pathway]);
+
+	const toggle = async (step) => {
+		const done = !progress[step.skillId];
+		setBusyStep(step.skillId);
+		setProgress((p) => ({
+			...p,
+			[step.skillId]: done ? Date.now() : undefined,
+		}));
 		try {
-			const { skills = [] } = await getSavedResumeDashboard(uid);
-			if (skills.length === 0) {
-				throw new Error("No skills were found in your resume. Upload a resume first.");
-			}
-			const target = savedTarget.roleId
-				? { roleId: savedTarget.roleId }
-				: { title: savedTarget.title, jobDescription: savedTarget.jobDescription };
-			const data = await call("select_target_role", {
-				target,
-				skills: skills.map(({ skillId, level }) => ({ skillId, level })),
-				preferences,
-			});
-			setAnalysis(data?.analysis ?? null);
-		} catch (err) {
-			setBuildError(err?.message || "The training plan couldn't be built.");
+			await saveStepDone(uid, data.analysisId, step.skillId, done);
+		} catch {
+			setProgress((p) => ({
+				...p,
+				[step.skillId]: done ? undefined : Date.now(),
+			}));
+			setError("That change wasn't saved. Try again.");
 		} finally {
-			setBuilding(false);
+			setBusyStep(null);
 		}
 	};
 
-	// Stable per analysis, so the form only resets when a new plan arrives.
-	const initialPrefs = useMemo(() => {
-		const saved = analysis?.preferences;
-		return saved
-			? {
-					hoursPerWeek: saved.hoursPerWeek ?? DEFAULT_PREFS.hoursPerWeek,
-					pace: saved.pace ?? DEFAULT_PREFS.pace,
-					formats: saved.formats ?? [],
-					freeOnly: !!saved.freeOnly,
-				}
-			: DEFAULT_PREFS;
-	}, [analysis]);
-
-	if (!uid) {
+	if (error && !data) {
 		return (
-			<div className="container mt-4 mb-5">
-				<h2>Training Plan</h2>
-				<p className="text-muted">Please sign in to see your training plan.</p>
+			<div className="page">
+				<Notice kind="error">{error}</Notice>
+			</div>
+		);
+	}
+	if (!data) {
+		return rebuilding ? (
+			<Loading
+				title="Updating your pathway…"
+				detail="Your skills changed, so we're rebuilding the plan to match them."
+			/>
+		) : (
+			<Loading title="Loading your pathway…" />
+		);
+	}
+
+	if (!analysis || !pathway) {
+		return (
+			<div className="page page-narrow empty-state">
+				<h1>No pathway yet</h1>
+				<p className="lead">
+					Choose the role you want and how much time you have, and we'll lay out
+					what to learn and in what order.
+				</p>
+				<Link className="btn btn-primary" to="/goal">
+					Choose your goal
+				</Link>
 			</div>
 		);
 	}
 
-	const pathway = analysis?.pathway;
-	const steps = pathway?.steps ?? [];
-	const milestones = pathway?.milestones ?? [];
+	const target = analysis.target ?? {};
+	const doneCount = steps.filter((s) => progress[s.skillId]).length;
+	const finish = monthYear(analysis.generatedAt, pathway.totalWeeks);
+	const byOrder = Object.fromEntries(steps.map((s) => [s.order, s]));
+	const phases = pathway.milestones?.length
+		? pathway.milestones
+		: [
+				{
+					title: "Your steps",
+					week: pathway.totalWeeks,
+					readiness: 100,
+					stepOrders: steps.map((s) => s.order),
+				},
+			];
 
 	return (
-		<div className="container mt-4 mb-5" style={{ maxWidth: 900 }}>
-			<h2 className="mb-1">Training Plan</h2>
-			{savedTarget && (
-				<p className="text-muted mb-4">
-					Your path to <strong>{savedTarget.resolvedTitle}</strong>.{" "}
-					<Link to="/skills">Change target job</Link>
-				</p>
-			)}
-
-			{loading ? (
-				<p className="text-muted">Loading your training plan…</p>
-			) : error ? (
-				<div className="alert alert-danger" role="alert">
-					{error}
-				</div>
-			) : !savedTarget ? (
-				<div className="card shadow-sm">
-					<div className="card-body">
-						<p className="mb-3">
-							Choose the job you want first. Your training plan is built from the
-							skills that job needs and the skills on your resume.
+		<div className="page">
+			<section className="path-hero">
+				<div className="path-intro">
+					{analysis.currentRole && (
+						<p className="path-from">From {analysis.currentRole}</p>
+					)}
+					<h1>Your path to {target.title}</h1>
+					<p className="path-summary">{analysis.summary}</p>
+					{target.onetCode && (
+						<p className="muted small">
+							Role requirements based on O*NET {target.onetCode},{" "}
+							{target.onetTitle}.{" "}
+							<Link to="/goal">Change your goal or study time</Link>
 						</p>
-						<Link to="/skills" className="btn btn-primary">
-							Choose a target job
-						</Link>
-					</div>
+					)}
+					<dl className="stats">
+						<div>
+							<dt>ready for the role</dt>
+							<dd>
+								{Math.round(analysis.readiness ?? 0)}
+								<small>%</small>
+							</dd>
+						</div>
+						<div>
+							<dt>
+								to competency at {pathway.hoursPerWeek} h/week
+								{finish ? `, around ${finish}` : ""}
+							</dt>
+							<dd>
+								{pathway.totalWeeks}
+								<small> weeks</small>
+							</dd>
+						</div>
+						<div>
+							<dt>steps done</dt>
+							<dd>
+								{doneCount}
+								<small> of {steps.length}</small>
+							</dd>
+						</div>
+					</dl>
 				</div>
+				{pathway.projection?.length > 1 && (
+					<figure className="chart-card">
+						<figcaption>
+							<h2 className="chart-title">Projected readiness</h2>
+							<p className="muted small">
+								How close you get to the role as you finish each step.
+							</p>
+						</figcaption>
+						<ReadinessChart
+							projection={pathway.projection}
+							milestones={pathway.milestones}
+							totalWeeks={pathway.totalWeeks}
+						/>
+					</figure>
+				)}
+			</section>
+
+			{data.rebuilt && (
+				<Notice>Updated to match the latest changes to your skills.</Notice>
+			)}
+			{data.rebuildError && (
+				<Notice kind="error">
+					This pathway doesn't include your latest skill changes yet:{" "}
+					{data.rebuildError} Reload the page to try again.
+				</Notice>
+			)}
+			{error && <Notice kind="error">{error}</Notice>}
+
+			{steps.length === 0 ? (
+				<Notice>
+					You already meet every requirement for {target.title}. No training
+					needed.
+				</Notice>
 			) : (
-				<>
-					<PreferencesForm
-						initial={initialPrefs}
-						busy={building}
-						onSubmit={buildPlan}
-					/>
-					{buildError && (
-						<div className="alert alert-danger" role="alert">
-							{buildError}
+				<div className="path-body">
+					<section className="pathway" aria-labelledby="pathway-title">
+						<div className="pathway-head">
+							<h2 id="pathway-title">Your pathway</h2>
+							<p className="muted small">
+								Ordered so each step builds on the one before it.
+							</p>
 						</div>
-					)}
-
-					{!analysis ? (
-						<div className="card shadow-sm">
-							<div className="card-body">
-								<p className="mb-0">
-									No training plan for this job yet. Set your preferences above and
-									press <strong>Update training plan</strong> to build one.
-								</p>
-							</div>
-						</div>
-					) : steps.length === 0 ? (
-						<div className="alert alert-success" role="status">
-							You already meet every requirement for {savedTarget.resolvedTitle}.
-							No training needed.
-						</div>
-					) : (
-						<>
-							<div className="row g-3 mb-4">
-								{[
-									["Readiness now", `${Math.round(analysis.readiness ?? 0)}%`],
-									["Skills to build", steps.length],
-									["Total time", `${pathway.totalHours} h`],
-									[
-										"Duration",
-										`${pathway.totalWeeks} week${pathway.totalWeeks === 1 ? "" : "s"}`,
-									],
-								].map(([label, value]) => (
-									<div key={label} className="col-6 col-lg-3">
-										<div className="card h-100 shadow-sm text-center">
-											<div className="card-body">
-												<div className="text-muted small">{label}</div>
-												<div className="fs-4 fw-semibold">{value}</div>
-											</div>
-										</div>
-									</div>
-								))}
-							</div>
-							{analysis.summary && <p className="mb-4">{analysis.summary}</p>}
-
-							{milestones.map((m) => (
-								<section key={m.title} className="mb-4">
-									<div className="d-flex justify-content-between align-items-baseline border-bottom mb-3 pb-1">
-										<h4 className="mb-0">{m.title}</h4>
-										<span className="text-muted small">
-											by week {m.week} · {Math.round(m.readiness)}% ready
-										</span>
-									</div>
-									{steps
-										.filter((s) => (m.stepOrders ?? []).includes(s.order))
-										.map((s) => (
-											<StepCard key={s.skillId} step={s} />
-										))}
-								</section>
+						<ol className="route">
+							{phases.map((phase) => (
+								<li key={phase.title} className="route-phase">
+									<span className="route-node" aria-hidden="true" />
+									<h3 className="phase-title">{phase.title}</h3>
+									<p className="muted phase-meta">
+										Through week {phase.week}, reaching{" "}
+										{Math.round(phase.readiness)}% readiness
+									</p>
+									<ol className="route-steps">
+										{(phase.stepOrders ?? [])
+											.map((n) => byOrder[n])
+											.filter(Boolean)
+											.map((step) => (
+												<StepCard
+													key={step.skillId}
+													step={step}
+													done={Boolean(progress[step.skillId])}
+													busy={busyStep === step.skillId}
+													onToggle={() => toggle(step)}
+												/>
+											))}
+									</ol>
+								</li>
 							))}
-						</>
-					)}
-				</>
+						</ol>
+					</section>
+					<aside className="path-side">
+						<WhereYouStand analysis={analysis} />
+						{analysis.electives?.length > 0 && (
+							<section className="electives" aria-labelledby="electives-title">
+								<h2 id="electives-title">Also worth exploring</h2>
+								<ul>
+									{analysis.electives.map((e) => (
+										<li key={e.skillId}>
+											<strong>{e.name}</strong>
+											<span className="muted small">{e.why}</span>
+										</li>
+									))}
+								</ul>
+							</section>
+						)}
+					</aside>
+				</div>
 			)}
 		</div>
 	);

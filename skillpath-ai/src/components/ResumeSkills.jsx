@@ -1,525 +1,598 @@
-import { getDatabase, ref as dbRef, set } from "firebase/database";
-import { getFunctions, httpsCallable } from "firebase/functions";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
-import { Link } from "react-router-dom";
-import "../backend/firebase.jsx"; // makes sure the Firebase app is initialized
-import { getSavedResumeDashboard } from "../backend/resumeDashboard.js";
-
-const LEVEL_LABELS = [
-	"None",
-	"Awareness",
-	"Beginner",
-	"Intermediate",
-	"Advanced",
-	"Expert",
-];
-const MIN_JD_CHARS = 40; // matches gap.resolve_target
-
-const call = (name, data) => httpsCallable(getFunctions(), name,{ timeout: 300000 })(data);
-
-const STATUS_BADGE = {
-	missing: "bg-danger",
-	partial: "bg-warning text-dark",
-};
+import { Link, useNavigate } from "react-router-dom";
+import {
+	addSkill,
+	dismissPhrase,
+	exactSkill,
+	LEVEL_LABELS,
+	loadSkillProfile,
+	resumeLabel,
+	saveSkillLevel,
+	searchSkills,
+} from "../backend/skills.js";
+import Loading from "./Loading.jsx";
+import { LevelDots, Notice, Stepper } from "./ui.jsx";
 
 /**
- * Lets the user pick a prospective job (a catalog role or a pasted job
- * description) and shows how their identified skills compare to it.
+ * Step 2: see the skills found in the resume, set a level for each, remove
+ * the wrong ones, add missing ones and match phrases the reader didn't know.
+ * Every change is saved right away (see backend/skills.js).
+ *
+ * The skills come from the results saved when the resume was read (the
+ * resume itself isn't stored). The "doesn't look like a resume" check runs
+ * on the upload page; here an "unsure" result, or a document the learner
+ * chose to continue with, is shown as a note above the list.
  */
-const TargetJobPicker = ({
-	uid,
-	skills,
-	skillsLoading,
-	levelsChanged,
-	onAnalyzed,
-}) => {
-	const [roles, setRoles] = useState([]);
-	const [rolesLoading, setRolesLoading] = useState(false);
-	const [rolesError, setRolesError] = useState("");
-	const [mode, setMode] = useState("role"); // "role" | "jd"
-	const [roleId, setRoleId] = useState("");
-	const [jdTitle, setJdTitle] = useState("");
-	const [jdText, setJdText] = useState("");
-	const [savedTarget, setSavedTarget] = useState(null);
-	const [analysis, setAnalysis] = useState(null);
+
+const categoryName = (categories, id) => categories[id] ?? "Other";
+
+/** Skills laid out by level, so the whole profile is visible at a glance. */
+const SkillSnapshot = ({ skills, onJump }) => (
+	<section className="snapshot" aria-labelledby="snapshot-title">
+		<h2 id="snapshot-title" className="snapshot-title">
+			Where your skills sit
+		</h2>
+		<div className="snapshot-grid">
+			{[1, 2, 3, 4, 5].map((level) => {
+				const here = skills.filter((s) => s.level === level);
+				return (
+					<div
+						key={level}
+						className={`snapshot-col ${here.length ? "has-skills" : ""}`}
+					>
+						<div className="snapshot-head">
+							<span className="snapshot-level">{LEVEL_LABELS[level]}</span>
+							<span className="snapshot-count">{here.length}</span>
+						</div>
+						<ul className="snapshot-list">
+							{here.map((s) => (
+								<li key={s.skillId}>
+									<button
+										type="button"
+										className="snapshot-chip"
+										onClick={() => onJump(s.skillId)}
+									>
+										{s.name}
+									</button>
+								</li>
+							))}
+						</ul>
+					</div>
+				);
+			})}
+		</div>
+	</section>
+);
+
+const SkillRow = ({ uid, skill, categories, onChange, onRemove }) => {
 	const [saving, setSaving] = useState(false);
-	const [saveError, setSaveError] = useState("");
+	const [error, setError] = useState("");
+	const evidence = skill.evidence ?? [];
+	const reasons = skill.levelReasons ?? [];
+
+	const change = async (level) => {
+		if (level === skill.level) return;
+		setSaving(true);
+		setError("");
+		const previous = skill;
+		onChange({ ...skill, level });
+		try {
+			onChange(await saveSkillLevel(uid, skill, level));
+		} catch (err) {
+			onChange(previous);
+			setError(`Couldn't save${err?.code ? ` (${err.code})` : ""}. Try again.`);
+		} finally {
+			setSaving(false);
+		}
+	};
+
+	const remove = async () => {
+		setSaving(true);
+		setError("");
+		try {
+			onRemove(await saveSkillLevel(uid, skill, 0));
+		} catch (err) {
+			setError(
+				`Couldn't remove${err?.code ? ` (${err.code})` : ""}. Try again.`,
+			);
+			setSaving(false);
+		}
+	};
+
+	const source = skill.added
+		? "added by you"
+		: skill.userSet
+			? `from your resume, estimated ${LEVEL_LABELS[skill.estimatedLevel]}`
+			: "from your resume";
+
+	return (
+		<li className="skill-row" id={`skill-${skill.skillId}`}>
+			<div className="skill-main">
+				<h3 className="skill-name">{skill.name}</h3>
+				<p className="skill-meta">
+					{categoryName(categories, skill.category)}, {source}
+				</p>
+			</div>
+			<div className="skill-level">
+				<LevelDots
+					level={skill.level}
+					onChange={change}
+					disabled={saving}
+					name={skill.name}
+				/>
+				<span className="skill-level-label">{LEVEL_LABELS[skill.level]}</span>
+			</div>
+			<button
+				type="button"
+				className="link-button skill-remove"
+				onClick={remove}
+				disabled={saving}
+			>
+				Remove
+			</button>
+			{!skill.added && (evidence.length > 0 || reasons.length > 0) && (
+				<details className="skill-details">
+					<summary>Where we saw this</summary>
+					<div className="skill-details-body">
+						{evidence.map((line) => (
+							<blockquote key={line}>{line}</blockquote>
+						))}
+						{reasons.length > 0 && (
+							<>
+								<p className="small muted">
+									How we estimated {LEVEL_LABELS[skill.estimatedLevel]}:
+								</p>
+								<ol className="small">
+									{reasons.map((r) => (
+										<li key={r}>{r}</li>
+									))}
+								</ol>
+							</>
+						)}
+						{skill.userSet && (
+							<button
+								type="button"
+								className="link-button small"
+								onClick={() => change(skill.estimatedLevel)}
+								disabled={saving}
+							>
+								Go back to the estimate ({LEVEL_LABELS[skill.estimatedLevel]})
+							</button>
+						)}
+					</div>
+				</details>
+			)}
+			{error && <p className="skill-error">{error}</p>}
+		</li>
+	);
+};
+
+/** Search the catalog by name or alias and add a skill. */
+const AddSkill = ({ catalogSkills, exclude, onAdd, onJump }) => {
+	const listId = useId();
+	const [query, setQuery] = useState("");
+	const [open, setOpen] = useState(false);
+	const [active, setActive] = useState(0);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+	const matches = useMemo(
+		() => searchSkills(catalogSkills, query, exclude),
+		[catalogSkills, query, exclude],
+	);
+
+	const choose = async (skill) => {
+		if (!skill) {
+			const known = exactSkill(catalogSkills, query);
+			if (known && exclude.has(known.id)) {
+				setError(`${known.name} is already in your skills.`);
+				onJump(known.id);
+			} else if (catalogSkills.length === 0) {
+				setError("The skill list didn't load. Refresh the page and try again.");
+			} else {
+				setError(
+					query.trim()
+						? `No skill called “${query.trim()}” in our list. Try another name, or pick one from the suggestions.`
+						: "Type a skill name first.",
+				);
+			}
+			return;
+		}
+		setBusy(true);
+		setError("");
+		try {
+			await onAdd(skill);
+			setQuery("");
+			setOpen(false);
+		} catch (err) {
+			setError(
+				`Couldn't add ${skill.name}${err?.code ? ` (${err.code})` : ""}. Try again.`,
+			);
+		} finally {
+			setBusy(false);
+		}
+	};
+
+	const onKeyDown = (e) => {
+		if (e.key === "ArrowDown") {
+			e.preventDefault();
+			setOpen(true);
+			setActive((i) => Math.min(i + 1, matches.length - 1));
+		} else if (e.key === "ArrowUp") {
+			e.preventDefault();
+			setActive((i) => Math.max(i - 1, 0));
+		} else if (e.key === "Enter") {
+			e.preventDefault();
+			choose(matches[active]);
+		} else if (e.key === "Escape") {
+			setOpen(false);
+		}
+	};
+
+	return (
+		<section className="add-skill" aria-labelledby="add-skill-title">
+			<h2 id="add-skill-title" className="section-title">
+				Add a skill
+			</h2>
+			<div className="add-skill-row">
+				<div className="combo">
+					<label htmlFor="add-skill-input" className="visually-hidden">
+						Skill name
+					</label>
+					<input
+						id="add-skill-input"
+						className="input"
+						role="combobox"
+						aria-expanded={open && matches.length > 0}
+						aria-controls={listId}
+						aria-autocomplete="list"
+						autoComplete="off"
+						placeholder="Start typing, for example Docker or Splunk"
+						value={query}
+						onChange={(e) => {
+							setQuery(e.target.value);
+							setActive(0);
+							setOpen(true);
+							setError("");
+						}}
+						onFocus={() => setOpen(true)}
+						onBlur={() => setTimeout(() => setOpen(false), 120)}
+						onKeyDown={onKeyDown}
+						disabled={busy}
+					/>
+					{open && matches.length > 0 && (
+						<ul className="combo-list" id={listId} role="listbox">
+							{matches.map((skill, i) => (
+								<li
+									key={skill.id}
+									role="option"
+									aria-selected={i === active}
+									className={i === active ? "is-active" : ""}
+									onMouseDown={(e) => {
+										e.preventDefault();
+										choose(skill);
+									}}
+								>
+									{skill.name}
+								</li>
+							))}
+						</ul>
+					)}
+				</div>
+				<button
+					type="button"
+					className="btn btn-outline"
+					onClick={() => choose(matches[active])}
+					disabled={busy}
+				>
+					Add
+				</button>
+			</div>
+			<p className="hint">
+				New skills start at Beginner. Set your level after adding.
+			</p>
+			{error && <p className="skill-error">{error}</p>}
+		</section>
+	);
+};
+
+/** Resume phrases the reader couldn't tie to a skill: match them or leave them out. */
+const UnmatchedPhrases = ({
+	phrases,
+	catalogSkills,
+	categories,
+	onMatch,
+	onLeaveOut,
+}) => {
+	const grouped = useMemo(() => {
+		const groups = {};
+		for (const skill of catalogSkills) {
+			(groups[skill.category] ??= []).push(skill);
+		}
+		return Object.entries(groups).sort((a, b) =>
+			categoryName(categories, a[0]).localeCompare(
+				categoryName(categories, b[0]),
+			),
+		);
+	}, [catalogSkills, categories]);
+
+	return (
+		<section className="unmatched" aria-labelledby="unmatched-title">
+			<h2 id="unmatched-title" className="section-title">
+				Phrases we couldn't match to a skill
+			</h2>
+			<p className="muted small">
+				Match any that matter to a skill in the list, or leave them out.
+			</p>
+			<ul>
+				{phrases.map((phrase) => (
+					<li key={phrase.text} className="unmatched-row">
+						<q>{phrase.text}</q>
+						<label className="visually-hidden" htmlFor={`match-${phrase.text}`}>
+							Match “{phrase.text}” to a skill
+						</label>
+						<select
+							id={`match-${phrase.text}`}
+							className="select"
+							value=""
+							onChange={(e) => {
+								const skill = catalogSkills.find(
+									(s) => s.id === e.target.value,
+								);
+								if (skill) onMatch(phrase, skill);
+							}}
+						>
+							<option value="">Match to a skill</option>
+							{grouped.map(([category, skills]) => (
+								<optgroup
+									key={category}
+									label={categoryName(categories, category)}
+								>
+									{skills.map((s) => (
+										<option key={s.id} value={s.id}>
+											{s.name}
+										</option>
+									))}
+								</optgroup>
+							))}
+						</select>
+						<button
+							type="button"
+							className="link-button"
+							onClick={() => onLeaveOut(phrase)}
+						>
+							Leave out
+						</button>
+					</li>
+				))}
+			</ul>
+		</section>
+	);
+};
+
+const ResumeSkills = () => {
+	const uid = useSelector((state) => state.authedUser);
+	const navigate = useNavigate();
+	const [profile, setProfile] = useState(null);
+	const [skills, setSkills] = useState([]);
+	const [removed, setRemoved] = useState([]);
+	const [phrases, setPhrases] = useState([]);
+	const [error, setError] = useState("");
+	const [notice, setNotice] = useState("");
 
 	useEffect(() => {
 		if (!uid) return;
 		let cancelled = false;
-		setRolesLoading(true);
-		setRolesError("");
-		call("list_target_roles")
-			.then(({ data }) => {
+		setError("");
+		loadSkillProfile(uid)
+			.then((data) => {
 				if (cancelled) return;
-				setRoles(data?.roles ?? []);
-				const saved = data?.savedTarget;
-				setSavedTarget(saved ?? null);
-				setAnalysis(data?.latestAnalysis ?? null);
-				if (saved?.roleId) {
-					setMode("role");
-					setRoleId(saved.roleId);
-				} else if (saved?.jobDescription) {
-					setMode("jd");
-					setJdTitle(saved.title ?? "");
-					setJdText(saved.jobDescription);
-				}
+				setProfile(data);
+				setSkills(data.active);
+				setRemoved(data.removed);
+				setPhrases(data.unmapped);
 			})
 			.catch((err) => {
-				if (!cancelled) setRolesError(err.message);
-			})
-			.finally(() => {
-				if (!cancelled) setRolesLoading(false);
+				if (!cancelled)
+					setError(err?.message || "Your skills couldn't be loaded.");
 			});
 		return () => {
 			cancelled = true;
 		};
 	}, [uid]);
 
-	const selectedRole = roles.find((r) => r.id === roleId);
-	const canSubmit =
-		!saving &&
-		!skillsLoading &&
-		(mode === "role" ? !!roleId : jdText.trim().length >= MIN_JD_CHARS);
-
-	const handleSubmit = (event) => {
-		event.preventDefault();
-		if (!canSubmit) return;
-		const target =
-			mode === "role"
-				? { roleId }
-				: { title: jdTitle.trim(), jobDescription: jdText.trim() };
-		setSaving(true);
-		setSaveError("");
-		call("select_target_role", {
-			target,
-			skills: skills.map(({ skillId, level }) => ({ skillId, level })),
-		})
-			.then(({ data }) => {
-				setSavedTarget(data?.target ?? null);
-				setAnalysis(data?.analysis ?? null);
-				onAnalyzed?.();
-			})
-			.catch((err) => setSaveError(err.message))
-			.finally(() => setSaving(false));
-	};
-
-	return (
-		<div className="card shadow-sm mx-auto mt-4" style={{ maxWidth: 750 }}>
-			<div className="card-header d-flex justify-content-between align-items-center">
-				<span>Target Job</span>
-				{savedTarget?.resolvedTitle && (
-					<span className="badge bg-success fw-normal">
-						Current: {savedTarget.resolvedTitle}
-					</span>
-				)}
-			</div>
-			<div className="card-body">
-				{rolesError && (
-					<div className="alert alert-danger py-2" role="alert">
-						{rolesError}
-					</div>
-				)}
-
-				<form onSubmit={handleSubmit}>
-					<div className="btn-group mb-3" role="group" aria-label="Target type">
-						<input
-							type="radio"
-							className="btn-check"
-							name="target-mode"
-							id="target-mode-role"
-							checked={mode === "role"}
-							onChange={() => setMode("role")}
-						/>
-						<label className="btn btn-outline-primary btn-sm" htmlFor="target-mode-role">
-							Choose a job
-						</label>
-					
-						
-					</div>
-
-			
-						<div className="mb-3">
-							<label htmlFor="target-role" className="form-label">
-								Which job are you aiming for?
-							</label>
-							<select
-								id="target-role"
-								className="form-select"
-								value={roleId}
-								onChange={(e) => setRoleId(e.target.value)}
-								disabled={rolesLoading || roles.length === 0}
-							>
-								<option value="">
-									{rolesLoading ? "Loading jobs…" : "Select a job"}
-								</option>
-								{roles.map((role) => (
-									<option key={role.id} value={role.id}>
-										{role.title}
-									</option>
-								))}
-							</select>
-							{selectedRole && (
-								<div className="form-text">
-									{selectedRole.onetCode &&
-										`O*NET ${selectedRole.onetCode}${
-											selectedRole.onetTitle ? ` · ${selectedRole.onetTitle}` : ""
-										} · `}
-									{selectedRole.requirementCount} required skills
-								</div>
-							)}
-						</div>
-					
-
-					<button type="submit" className="btn btn-primary" disabled={!canSubmit}>
-						{saving
-							? "Comparing…"
-							: savedTarget
-								? "Update target job"
-								: "Set target job"}
-					</button>
-					{!skillsLoading && skills.length === 0 && (
-						<span className="text-muted small ms-3">
-							Upload a resume to compare your skills. You can still save a target.
-						</span>
-					)}
-				</form>
-
-				{saveError && (
-					<div className="alert alert-danger py-2 mt-3 mb-0" role="alert">
-						{saveError}
-					</div>
-				)}
-
-				{analysis && !saving && levelsChanged && (
-					<div className="alert alert-warning py-2 mt-3 mb-0" role="status">
-						You changed your skill levels. Press{" "}
-						<strong>Update target job</strong> to refresh this comparison and
-						your training plan.
-					</div>
-				)}
-				{analysis && !saving && <TargetComparison analysis={analysis} />}
-			</div>
-		</div>
-	);
-};
-
-const TargetComparison = ({ analysis }) => {
-	const gaps = analysis.gaps ?? [];
-	const strengths = analysis.strengths ?? [];
-	const readiness = Math.round(analysis.readiness ?? 0);
-
-	return (
-		<div className="mt-4">
-			<div className="d-flex justify-content-between small mb-1">
-				<span>Readiness for {analysis.target?.title}</span>
-				<span className="fw-semibold">{readiness}%</span>
-			</div>
-			<div
-				className="progress mb-3"
-				style={{ height: 10 }}
-				role="progressbar"
-				aria-label="Readiness"
-				aria-valuenow={readiness}
-				aria-valuemin={0}
-				aria-valuemax={100}
-			>
-				<div className="progress-bar bg-success" style={{ width: `${readiness}%` }} />
-			</div>
-			{analysis.summary && <p className="mb-3">{analysis.summary}</p>}
-
-			{gaps.length > 0 && (
-				<div className="table-responsive mb-3">
-					<table className="table table-sm align-middle mb-0">
-						<thead>
-							<tr>
-								<th>Skill to build</th>
-								<th>You</th>
-								<th>Needed</th>
-								<th />
-							</tr>
-						</thead>
-						<tbody>
-							{gaps.map((gap) => (
-								<tr key={gap.skillId}>
-									<td>{gap.name}</td>
-									<td className="text-muted">
-										{gap.currentLabel ?? LEVEL_LABELS[gap.current]}
-									</td>
-									<td>{gap.requiredLabel ?? LEVEL_LABELS[gap.required]}</td>
-									<td>
-										<span className={`badge ${STATUS_BADGE[gap.status] ?? "bg-secondary"}`}>
-											{gap.status}
-										</span>
-									</td>
-								</tr>
-							))}
-						</tbody>
-					</table>
-				</div>
-			)}
-
-			{gaps.length > 0 && (
-				<Link to="/training" className="btn btn-success mb-3">
-					See where to train for these skills
-				</Link>
-			)}
-
-			{strengths.length > 0 && (
-				<div>
-					<div className="small text-muted mb-1">Already meets the requirement</div>
-					{strengths.map((s) => (
-						<span
-							key={s.skillId}
-							className="badge bg-success-subtle text-success-emphasis me-2 mb-2 fw-normal"
-						>
-							{s.name}
-						</span>
-					))}
-				</div>
-			)}
-		</div>
-	);
-};
-
-/**
- * One skill: its level (editable), where it came from, and how the estimate
- * was worked out. The user's own level is saved to users/{uid}/skillLevels
- * and applied by identify_resume_skills everywhere else in the app.
- */
-const SkillLevelRow = ({ uid, skill, onChange }) => {
-	const [saving, setSaving] = useState(false);
-	const [error, setError] = useState("");
-	const estimated = skill.estimatedLevel ?? skill.level;
-	const reasons = skill.levelReasons ?? [];
-	const evidence = skill.evidence ?? [];
-
-	const save = async (level) => {
-		// Picking the estimate again removes the override.
-		const value = level === estimated ? null : level;
-		const previous = skill;
-		onChange({ ...skill, level, userSet: value !== null });
-		setSaving(true);
-		setError("");
-		try {
-			await set(dbRef(getDatabase(), `users/${uid}/skillLevels/${skill.skillId}`), value);
-		} catch (err) {
-			onChange(previous);
-			setError(
-				`Couldn't save${err?.code ? ` (${err.code})` : ""}. Please try again.`,
-			);
-		} finally {
-			setSaving(false);
-		}
-	};
-
-	return (
-		<li className="list-group-item">
-			<div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
-				<div>
-					<span className="fw-semibold">{skill.name}</span>
-					<span
-						className={`badge ms-2 fw-normal ${
-							skill.userSet
-								? "bg-primary-subtle text-primary-emphasis"
-								: "bg-secondary-subtle text-secondary-emphasis"
-						}`}
-					>
-						{skill.userSet
-							? `Set by you · estimate was ${LEVEL_LABELS[estimated]}`
-							: "Estimated from your resume"}
-					</span>
-				</div>
-				<div className="d-flex align-items-center gap-2">
-					<label className="visually-hidden" htmlFor={`level-${skill.skillId}`}>
-						Your level in {skill.name}
-					</label>
-					<select
-						id={`level-${skill.skillId}`}
-						className="form-select form-select-sm"
-						style={{ width: "auto" }}
-						value={skill.level}
-						disabled={saving}
-						onChange={(e) => save(Number(e.target.value))}
-					>
-						{LEVEL_LABELS.map((label, level) => (
-							<option key={label} value={level}>
-								{level === 0 ? "None, I don't have this" : `${level} · ${label}`}
-								{level === estimated ? " (estimate)" : ""}
-							</option>
-						))}
-					</select>
-					{skill.userSet && (
-						<button
-							type="button"
-							className="btn btn-sm btn-link px-0"
-							onClick={() => save(estimated)}
-							disabled={saving}
-						>
-							Use estimate
-						</button>
-					)}
-				</div>
-			</div>
-			<details className="mt-1">
-				<summary className="small text-muted">
-					How was {LEVEL_LABELS[estimated]} estimated?
-				</summary>
-				<div className="small mt-2">
-					{reasons.length > 0 ? (
-						<ol className="mb-2 ps-3">
-							{reasons.map((r) => (
-								<li key={r}>{r}</li>
-							))}
-						</ol>
-					) : (
-						<p className="mb-2">
-							Estimated from how often and how strongly the skill is described in
-							your resume.
-						</p>
-					)}
-					{evidence.length > 0 && (
-						<>
-							<div className="text-muted">Where it appears:</div>
-							{evidence.map((line) => (
-								<div key={line} className="fst-italic">
-									“{line}”
-								</div>
-							))}
-						</>
-					)}
-					<p className="text-muted mb-0 mt-2">
-						This is a starting point. If it's wrong, pick your real level above.
-					</p>
-				</div>
-			</details>
-			{error && <div className="text-danger small mt-1">{error}</div>}
-		</li>
-	);
-};
-
-/**
- * Skills page: shows the skills identified in the signed-in user's uploaded
- * resume and lets them choose the job they want to move into.
- *
- * Pass a new `refreshKey` (e.g. a timestamp) after a fresh upload to re-run it,
- * or use the Refresh button.
- */
-const ResumeSkills = ({ refreshKey }) => {
-	const uid = useSelector((state) => state.authedUser);
-	const [skills, setSkills] = useState([]);
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState("");
-	const [reloadCount, setReloadCount] = useState(0);
-	// True once a level is changed after the comparison on screen was made.
-	const [levelsChanged, setLevelsChanged] = useState(false);
-
-	const updateSkill = useCallback((next) => {
+	const replaceSkill = useCallback((next) => {
 		setSkills((all) => all.map((s) => (s.skillId === next.skillId ? next : s)));
-		setLevelsChanged(true);
 	}, []);
 
-	const refresh = useCallback(() => setReloadCount((n) => n + 1), []);
+	const removeSkill = useCallback((gone) => {
+		setSkills((all) => all.filter((s) => s.skillId !== gone.skillId));
+		if (!gone.added) setRemoved((all) => [...all, gone]);
+	}, []);
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: refreshKey and reloadCount intentionally trigger a reload.
-	useEffect(() => {
-		if (!uid) {
-			setSkills([]);
-			return;
+	const restore = async (skill) => {
+		const level = skill.estimatedLevel ?? 2;
+		try {
+			const back = await saveSkillLevel(uid, skill, level);
+			setRemoved((all) => all.filter((s) => s.skillId !== skill.skillId));
+			setSkills((all) => [...all, back]);
+		} catch {
+			setNotice(`Couldn't restore ${skill.name}. Try again.`);
 		}
+	};
 
-		let cancelled = false;
-		setLoading(true);
-		setError("");
+	const add = async (catalogSkill) => {
+		const wasRemoved = removed.find((s) => s.skillId === catalogSkill.id);
+		if (wasRemoved) {
+			await restore(wasRemoved);
+		} else {
+			const skill = await addSkill(uid, catalogSkill);
+			setSkills((all) => [...all, skill]);
+		}
+		setNotice(`Added ${catalogSkill.name}. Set your level below.`);
+		setTimeout(() => jumpTo(catalogSkill.id), 50);
+	};
 
-		getSavedResumeDashboard(uid, { force: reloadCount > 0 })
-			.then((snapshot) => {
-				if (!cancelled) setSkills(snapshot?.skills ?? []);
-			})
-			.catch((err) => {
-				if (!cancelled) {
-					setSkills([]);
-					setError(err.message);
-				}
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
-			});
+	const matchPhrase = async (phrase, catalogSkill) => {
+		try {
+			if (!skills.some((s) => s.skillId === catalogSkill.id))
+				await add(catalogSkill);
+			await dismissPhrase(uid, phrase.text);
+			setPhrases((all) => all.filter((p) => p.text !== phrase.text));
+		} catch {
+			setNotice(`Couldn't match “${phrase.text}”. Try again.`);
+		}
+	};
 
-		return () => {
-			cancelled = true;
-		};
-	}, [uid, refreshKey, reloadCount]);
+	const leaveOut = async (phrase) => {
+		setPhrases((all) => all.filter((p) => p.text !== phrase.text));
+		try {
+			await dismissPhrase(uid, phrase.text);
+		} catch {
+			setPhrases((all) => [...all, phrase]);
+			setNotice(`Couldn't leave out “${phrase.text}”. Try again.`);
+		}
+	};
+
+	const jumpTo = (skillId) => {
+		const row = document.getElementById(`skill-${skillId}`);
+		row?.scrollIntoView({ behavior: "smooth", block: "center" });
+		row?.classList.add("is-flash");
+		setTimeout(() => row?.classList.remove("is-flash"), 1200);
+	};
+
+	const exclude = useMemo(
+		() => new Set(skills.map((s) => s.skillId)),
+		[skills],
+	);
+
+	if (error) {
+		return (
+			<div className="page page-narrow">
+				<Stepper current={1} />
+				<h1>Check your skills</h1>
+				<Notice kind="error">{error}</Notice>
+				<Link to="/resume">Go back to your resume</Link>
+			</div>
+		);
+	}
+
+	if (!profile) {
+		return (
+			<Loading
+				title="Loading your skills…"
+				detail="Getting the skills found in your resume."
+			/>
+		);
+	}
+
+	const { catalog } = profile;
+	const check = profile.dashboard?.resumeCheck;
 
 	return (
-		<div className="container mt-4 mb-5">
-			<h2 className="text-center mb-4">My Skills</h2>
-			<div className="card shadow-sm mx-auto" style={{ maxWidth: 750 }}>
-				<div className="card-header d-flex justify-content-between align-items-center">
-					<span>
-						Identified Skills
-						{!loading && skills.length > 0 && ` (${skills.length})`}
-					</span>
-					{uid && (
-						<button
-							type="button"
-							className="btn btn-sm btn-outline-primary"
-							onClick={refresh}
-							disabled={loading}
-						>
-							Refresh
-						</button>
-					)}
-				</div>
-				<div className="card-body">
-					{!uid ? (
-						<p className="text-muted mb-0">
-							Please sign in to see your skills.
-						</p>
-					) : loading ? (
-						<p className="text-muted mb-0">Identifying skills…</p>
-					) : error ? (
-						<div className="alert alert-danger py-2 mb-0" role="alert">
-							{error}
-						</div>
-					) : skills.length > 0 ? (
-						<>
-							<p className="text-muted small">
-								Levels were estimated from your resume. Check each one and change
-								any that are wrong. Your levels are used for your target job
-								comparison and training plan.
-							</p>
-							<ul className="list-group">
-								{skills.map((skill) => (
-									<SkillLevelRow
-										key={skill.skillId}
-										uid={uid}
-										skill={skill}
-										onChange={updateSkill}
-									/>
-								))}
-							</ul>
-						</>
-					) : (
-						<p className="text-muted mb-0">
-							No skills identified. Upload your resume first, then press
-							Refresh.
-						</p>
-					)}
-				</div>
-			</div>
+		<div className="page page-narrow">
+			<Stepper current={1} />
+			<h1>Check your skills</h1>
+			<p className="lead">
+				{profile.hasResume ? (
+					<>
+						We found {skills.length} skill{skills.length === 1 ? "" : "s"} in{" "}
+						{resumeLabel(profile.fileName)}. The levels are estimates from how
+						you describe your work, so adjust them to match you. Changes save as
+						you go, and your pathway updates to match.
+					</>
+				) : (
+					<>
+						Add the skills you have and set your level in each, or{" "}
+						<Link to="/resume">add your resume</Link> to find them for you.
+					</>
+				)}
+			</p>
 
-			{uid && (
-				<TargetJobPicker
-					uid={uid}
-					skills={skills}
-					skillsLoading={loading}
-					levelsChanged={levelsChanged}
-					onAnalyzed={() => setLevelsChanged(false)}
+			{check?.accepted && (
+				<Notice>
+					You chose to continue with a document that didn't look like a resume,
+					so check these skills carefully.{" "}
+					<Link to="/resume">Upload a different file</Link>
+				</Notice>
+			)}
+			{check?.verdict === "unsure" && (
+				<Notice>
+					This may not be a full resume. {check.reasons.join(" ")} Add anything
+					that's missing below, or{" "}
+					<Link to="/resume">upload a different file</Link>.
+				</Notice>
+			)}
+
+			{skills.length > 0 && <SkillSnapshot skills={skills} onJump={jumpTo} />}
+
+			{notice && <Notice>{notice}</Notice>}
+
+			{/* Rows keep their place while levels change; new skills go at the bottom. */}
+			{skills.length > 0 ? (
+				<ul className="skill-list">
+					{skills.map((skill) => (
+						<SkillRow
+							key={skill.skillId}
+							uid={uid}
+							skill={skill}
+							categories={catalog.categories}
+							onChange={replaceSkill}
+							onRemove={removeSkill}
+						/>
+					))}
+				</ul>
+			) : (
+				<p className="empty">No skills yet. Add your first one below.</p>
+			)}
+
+			{removed.length > 0 && (
+				<p className="removed small">
+					Removed:{" "}
+					{removed.map((s, i) => (
+						<span key={s.skillId}>
+							{i > 0 && ", "}
+							{s.name} (
+							<button
+								type="button"
+								className="link-button"
+								onClick={() => restore(s)}
+							>
+								restore
+							</button>
+							)
+						</span>
+					))}
+				</p>
+			)}
+
+			<AddSkill
+				catalogSkills={catalog.skills}
+				exclude={exclude}
+				onAdd={add}
+				onJump={jumpTo}
+			/>
+
+			{phrases.length > 0 && (
+				<UnmatchedPhrases
+					phrases={phrases}
+					catalogSkills={catalog.skills}
+					categories={catalog.categories}
+					onMatch={matchPhrase}
+					onLeaveOut={leaveOut}
 				/>
 			)}
+
+			<div className="actions">
+				<button
+					type="button"
+					className="btn btn-primary"
+					onClick={() => navigate("/goal")}
+				>
+					Continue to your goal
+				</button>
+				<Link to="/resume">Use a different resume</Link>
+			</div>
 		</div>
 	);
 };
