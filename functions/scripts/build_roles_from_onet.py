@@ -23,11 +23,19 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
+# Make the skillpath package importable when the script is run directly.
 FUNCTIONS_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(FUNCTIONS_DIR))
 
 # pylint: disable=wrong-import-position
-from skillpath.catalog import DATA_DIR, load_catalog, validate_catalog, Catalog, Role, Requirement  # noqa: E402
+from skillpath.catalog import (  # noqa: E402
+    DATA_DIR,
+    Catalog,
+    Requirement,
+    Role,
+    load_catalog,
+    validate_catalog,
+)
 from skillpath.onet_job_profiler import JobEngine  # noqa: E402
 from skillpath.onet_roles import role_from_profile  # noqa: E402
 
@@ -61,7 +69,8 @@ def check(document: dict, catalog) -> None:
     roles = {
         r["id"]: Role(
             r["id"], r["title"], r["onetCode"], r["onetTitle"],
-            tuple(Requirement(q["skillId"], q["level"], q["importance"]) for q in r["requirements"]),
+            tuple(Requirement(q["skillId"], q["level"], q["importance"])
+                   for q in r["requirements"]),
         )
         for r in document["roles"]
     }
@@ -69,6 +78,10 @@ def check(document: dict, catalog) -> None:
 
 
 def main() -> int:
+    """Build the roles from O*NET, print them, and write roles.json unless --dry-run.
+
+    Returns the process exit code: 0 on success, 1 if O*NET or the data failed.
+    """
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("--dry-run", action="store_true", help="print the roles, write nothing")
     parser.add_argument("--output", type=Path, default=ROLES_PATH)
@@ -83,6 +96,8 @@ def main() -> int:
         return 1
     check(document, catalog)
 
+    # Print each role and the O*NET items that didn't map to a catalog skill,
+    # so new skills or ELEMENT_MAP entries can be added where they're missing.
     for role in document["roles"]:
         reqs = ", ".join(
             f"{catalog.skills[q['skillId']].name} L{q['level']}/I{q['importance']}"
@@ -97,7 +112,9 @@ def main() -> int:
     if args.dry_run:
         print("\nDry run: nothing written.")
         return 0
-    args.output.write_text(json.dumps(document, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
+    # Tabs and real Unicode characters keep the file readable and its diffs small.
+    text = json.dumps(document, indent="\t", ensure_ascii=False) + "\n"
+    args.output.write_text(text, encoding="utf-8")
     print(f"\nWrote {len(document['roles'])} roles to {args.output}")
     return 0
 

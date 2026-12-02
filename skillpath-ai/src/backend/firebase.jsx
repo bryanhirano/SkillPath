@@ -3,7 +3,6 @@ import {
 	browserSessionPersistence,
 	connectAuthEmulator,
 	createUserWithEmailAndPassword,
-	deleteUser,
 	GoogleAuthProvider,
 	getAdditionalUserInfo,
 	getAuth,
@@ -29,13 +28,6 @@ import {
 	getFunctions,
 	httpsCallable,
 } from "firebase/functions";
-import {
-	connectStorageEmulator,
-	deleteObject,
-	getStorage,
-	ref as storageRefs,
-	uploadBytesResumable,
-} from "firebase/storage";
 
 const firebaseConfig = {
 	apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -50,7 +42,6 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 const data = getDatabase(app);
-const storage = getStorage(app);
 export const auth = getAuth(app);
 const functions = getFunctions(app, "us-central1");
 
@@ -61,7 +52,6 @@ if (
 ) {
 	connectAuthEmulator(auth, "http://127.0.0.1:9099");
 	connectDatabaseEmulator(data, "127.0.0.1", 9000);
-	connectStorageEmulator(storage, "127.0.0.1", 9199);
 	connectFunctionsEmulator(functions, "127.0.0.1", 5001);
 }
 const dbRef = ref(data);
@@ -100,6 +90,10 @@ export function authErrorMessage(error) {
 			return "This sign-in method is not enabled in the Firebase console yet.";
 		case "auth/unauthorized-domain":
 			return "This website's domain is not authorized for sign-in in the Firebase console.";
+		case "auth/user-mismatch":
+			return "That isn't the account you're signed in with. Use the same account.";
+		case "auth/requires-recent-login":
+			return "Confirm it's you by signing in again, then try once more.";
 		case "auth/network-request-failed":
 			return "Network error. Check your connection and try again.";
 		default:
@@ -198,116 +192,6 @@ export function getInfo(parent) {
 	});
 }
 
-export async function uploadResume(uid, file) {
-	const user = auth.currentUser;
-	if (!user || user.uid !== uid) {
-		throw new Error("You must be signed in to upload your own resume.");
-	}
-	if (!file) {
-		throw new Error("Please select a file.");
-	}
-
-	const fileName = file.name.toLowerCase();
-	let contentType;
-	if (fileName.endsWith(".pdf")) {
-		contentType = "application/pdf";
-	} else if (fileName.endsWith(".docx")) {
-		contentType =
-			"application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-	} else {
-		throw new Error("Only PDF and DOCX resumes are supported.");
-	}
-
-	if (file.size >= 5 * 1024 * 1024) {
-		throw new Error("Resume must be smaller than 5 MB.");
-	}
-
-	const filePath = `resume/${uid}`;
-	const storageRef = storageRefs(storage, filePath);
-	const metadata = {
-		contentType,
-		customMetadata: {
-			originalFileName: file.name,
-		},
-	};
-
-	const snapshot = await uploadBytesResumable(storageRef, file, metadata);
-	try {
-		await update(ref(data), {
-			[`users/${uid}/resumePath`]: snapshot.ref.fullPath,
-			[`users/${uid}/resumeFileName`]: file.name,
-			[`users/${uid}/resumeContentType`]: contentType,
-			// The newest resume wins: drop any typed resume so the functions read this file.
-			[`users/${uid}/resumeText`]: null,
-			[`users/${uid}/resumeRevision`]: crypto.randomUUID(),
-			[`users/${uid}/resumeAnalysis`]: null,
-		});
-	} catch (error) {
-		await deleteObject(snapshot.ref).catch((cleanupError) => {
-			console.error(
-				"Could not remove the unrecorded resume upload.",
-				cleanupError,
-			);
-		});
-		throw error;
-	}
-
-	return snapshot.ref.fullPath;
-}
-
-export const _deleteUser = () => {
-	const uid = auth.currentUser.uid;
-	const uidImg = storageRefs(storage, `images/${uid}`);
-
-	return deleteUser(auth.currentUser)
-		.then(() => {
-			var updates = {};
-			updates[`users/${uid}`] = null;
-
-			update(ref(data), updates);
-
-			deleteObject(uidImg);
-
-			alert("Your account has been deleted");
-		})
-		.catch(() => {
-			alert("Please log out, log in, and try again");
-		});
-};
-
-export function saveResumeText(uid, text) {
-	const user = auth.currentUser;
-	if (!user || user.uid !== uid) {
-		return Promise.reject(
-			new Error("You must be signed in to save your resume."),
-		);
-	}
-	if (typeof text !== "string" || text.length > 100000) {
-		return Promise.reject(
-			new Error("Resume text must be 100,000 characters or fewer."),
-		);
-	}
-
-	const updates = {};
-	updates[`users/${uid}/resumeText`] = text;
-	updates[`users/${uid}/resumeRevision`] = crypto.randomUUID();
-	updates[`users/${uid}/resumeAnalysis`] = null;
-
-	return update(ref(data), updates);
-}
-
-export async function extractResumeText() {
-	const user = auth.currentUser;
-	if (!user) {
-		throw new Error("Please sign in first.");
-	}
-
-	await user.getIdToken();
-	const callable = httpsCallable(functions, "extract_resume_text");
-	const result = await callable({});
-	return result.data;
-}
-
 export async function identifyResumeSkills() {
 	const user = auth.currentUser;
 	if (!user) {
@@ -318,18 +202,6 @@ export async function identifyResumeSkills() {
 	const callable = httpsCallable(functions, "identify_resume_skills", {
 		timeout: 300000,
 	});
-	const result = await callable({});
-	return result.data;
-}
-
-export async function analyzeResume() {
-	const user = auth.currentUser;
-	if (!user) {
-		throw new Error("Please sign in first.");
-	}
-
-	await user.getIdToken();
-	const callable = httpsCallable(functions, "analyze_resume");
 	const result = await callable({});
 	return result.data;
 }
@@ -353,40 +225,29 @@ export async function listTargetRoles() {
 	return result.data;
 }
 
-// NEW: Identify if the user has a resume uploaded or typed in.
-// Returns true if either resumePath or resumeText exists in the user's profile.
+// Whether the signed-in user has results saved from a resume. The resume
+// itself is never stored, only what was found in it (users/{uid}/resumeAnalysis).
 export async function userHasResumeUploaded() {
 	const user = auth.currentUser;
 	if (!user) {
 		throw new Error("Please sign in first.");
 	}
 
-	await user.getIdToken();
-
 	try {
-		const [pathSnapshot, textSnapshot] = await Promise.all([
-			get(child(dbRef, `users/${user.uid}/resumePath`)),
-			get(child(dbRef, `users/${user.uid}/resumeText`)),
-		]);
-		const resumePath = pathSnapshot.val();
-		const resumeText = textSnapshot.val();
-
-		const hasFile = typeof resumePath === "string" && resumePath.trim() !== "";
-		const hasText = typeof resumeText === "string" && resumeText.trim() !== "";
-		return hasFile || hasText;
+		const snapshot = await get(child(dbRef, `users/${user.uid}/resumeAnalysis/source`));
+		return snapshot.exists();
 	} catch (error) {
-		console.error("Could not check for a saved resume:", error);
+		console.error("Could not check for saved resume results:", error);
 		return false;
 	}
 }
 
-// NEW: watch whether the signed-in user has a resume (uploaded or typed).
+// Watch whether the signed-in user has results saved from a resume.
 // onChange(hasResume) is called once with the current status and then only
-// when the status actually flips - after an upload, a typed save, a delete,
-// or a sign-in/sign-out. Nothing is called for re-renders or unrelated writes.
+// when the status actually flips - after a resume is read, the results are
+// deleted, or the user signs in or out.
 // Returns a function that stops watching; return it from a useEffect.
 export function subscribeToResumeStatus(onChange) {
-	const isFilled = (value) => typeof value === "string" && value.trim() !== "";
 	let last;
 	const emit = (hasResume) => {
 		if (hasResume === last) return;
@@ -402,29 +263,14 @@ export function subscribeToResumeStatus(onChange) {
 			emit(false);
 			return;
 		}
-
-		const values = {};
-		const watch = (key) =>
-			onValue(
-				ref(data, `users/${user.uid}/${key}`),
-				(snapshot) => {
-					values[key] = snapshot.val();
-					// Wait until both keys have loaded before reporting.
-					if ("resumePath" in values && "resumeText" in values) {
-						emit(isFilled(values.resumePath) || isFilled(values.resumeText));
-					}
-				},
-				(error) => {
-					console.error("Could not watch the saved resume:", error);
-					emit(false);
-				},
-			);
-		const stopPath = watch("resumePath");
-		const stopText = watch("resumeText");
-		stopData = () => {
-			stopPath();
-			stopText();
-		};
+		stopData = onValue(
+			ref(data, `users/${user.uid}/resumeAnalysis/source`),
+			(snapshot) => emit(snapshot.exists()),
+			(error) => {
+				console.error("Could not watch the saved resume results:", error);
+				emit(false);
+			},
+		);
 	});
 
 	return () => {
@@ -442,14 +288,21 @@ export function subscribeToResumeStatus(onChange) {
 // readiness (0-100), gaps (status "missing" or "partial"), strengths (skills
 // already at the required level), summary and pathway. It is null when no
 // skills are sent: the job is still saved, but there is nothing to compare.
-export async function selectTargetRole(roleId, skills) {
+//   preferences - optional { hoursPerWeek, pace, formats, freeOnly, interests }
+//   currentRole - optional job title the learner has today
+export async function selectTargetRole(roleId, skills, preferences, currentRole) {
 	const user = auth.currentUser;
 	if (!user) {
 		throw new Error("Please sign in first.");
 	}
 
 	await user.getIdToken();
-	const callable = httpsCallable(functions, "select_target_role");
-	const result = await callable({ target: { roleId }, skills });
+	const callable = httpsCallable(functions, "select_target_role", {
+		timeout: 300000,
+	});
+	const payload = { target: { roleId }, skills };
+	if (preferences) payload.preferences = preferences;
+	if (currentRole) payload.currentRole = currentRole;
+	const result = await callable(payload);
 	return result.data;
 }

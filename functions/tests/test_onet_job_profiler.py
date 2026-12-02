@@ -1,3 +1,4 @@
+"""Reading occupation profiles from the O*NET Web Services API (calls are mocked)."""
 import json
 import unittest
 from dataclasses import asdict
@@ -18,7 +19,9 @@ from skillpath.onet_job_profiler import (
 
 
 class GetOccupationProfileTests(unittest.TestCase):
+    """get_occupation_profile() turns raw API sections into dataclasses."""
     def test_returns_flattened_profile_sections(self) -> None:
+        """Every section is parsed, API-only fields are dropped, and the result is JSON-safe."""
         responses = [
             {
                 "response": [
@@ -141,11 +144,11 @@ class GetOccupationProfileTests(unittest.TestCase):
         )
 
 
-
 class OptionalFieldTests(unittest.TestCase):
     """API v2 returns importance and task category only "when available"."""
 
     def profile_with(self, tasks, skills):
+        """Build a profile from mocked responses with the given task and skill rows."""
         responses = [
             {"response": []},
             {"activity": []},
@@ -155,26 +158,35 @@ class OptionalFieldTests(unittest.TestCase):
             {"category": []},
         ]
         engine = JobEngine(api_key="test-key")
+        title = "Information Security Analysts"
         with (
-            patch.object(engine, "_get_occupation_title", return_value="Information Security Analysts"),
+            patch.object(engine, "_get_occupation_title", return_value=title),
             patch.object(engine, "_get_section", side_effect=responses),
         ):
             return engine.get_occupation_profile("15-1212.00")
 
     def test_missing_importance_and_category_are_none(self):
+        """Missing importance or category becomes None instead of an error."""
         profile = self.profile_with(
             tasks=[
-                {"id": "1", "title": "Monitor networks for security breaches.", "importance": 92, "category": "Core"},
+                {
+                    "id": "1",
+                    "title": "Monitor networks for security breaches.",
+                    "importance": 92,
+                    "category": "Core",
+                },
                 {"id": "2", "title": "Develop plans to safeguard files."},
             ],
             skills=[{"name": "Critical Thinking", "description": "d"}],
         )
-        self.assertEqual(profile.tasks[0], Task("Monitor networks for security breaches.", 92, "Core"))
+        self.assertEqual(profile.tasks[0],
+                         Task("Monitor networks for security breaches.", 92, "Core"))
         self.assertEqual(profile.tasks[1], Task("Develop plans to safeguard files.", None, None))
         self.assertIsNone(profile.skills[0].importance)
         self.assertIsNone(profile.knowledge[0].importance)
 
     def test_malformed_importance_is_still_rejected(self):
+        """An importance that is present but not a number is still an error."""
         with self.assertRaises(ValueError):
             self.profile_with(tasks=[{"id": "1", "title": "t", "importance": "high"}], skills=[])
 

@@ -1,21 +1,21 @@
 /**
- * Full-page loading screen, shared by the upload page and the dashboard
- * so moving from one to the other looks like a single loading step.
+ * Full-page loading state, shared by the setup pages, the pathway and the
+ * dashboard so moving between them looks like one loading step.
  */
 const Loading = ({ title = "Loading…", detail }) => (
-	<div
-		className="container d-flex flex-column justify-content-center align-items-center text-center"
-		style={{ minHeight: "60vh" }}
-		role="status"
-		aria-live="polite"
-	>
-		<div
-			className="spinner-border text-primary mb-3"
-			style={{ width: "3rem", height: "3rem" }}
-			aria-hidden="true"
-		/>
-		<h4 className="mb-1">{title}</h4>
-		{detail && <p className="text-muted mb-0">{detail}</p>}
+	<div className="loading" role="status" aria-live="polite">
+		<svg className="loading-route" viewBox="0 0 120 24" aria-hidden="true">
+			<path d="M4 12 H116" stroke="var(--slate)" strokeWidth="4" strokeLinecap="round" />
+			<path
+				className="loading-dash"
+				d="M4 12 H116"
+				stroke="var(--apricot)"
+				strokeWidth="4"
+				strokeLinecap="round"
+			/>
+		</svg>
+		<h2 className="loading-title">{title}</h2>
+		{detail && <p className="muted">{detail}</p>}
 	</div>
 );
 

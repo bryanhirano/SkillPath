@@ -1,43 +1,30 @@
 import { ref as dbRef, getDatabase, update } from "firebase/database";
-import { deleteObject, getStorage, ref as storageRef } from "firebase/storage";
 import "./firebase.jsx"; // makes sure the Firebase app is initialized
 
 /**
- * Where a user's resume lives. These must match functions/main.py.
- * - uploaded file: Storage object `resume/{uid}`
- * - typed resume:  Realtime Database `users/{uid}/resumeText`
- * - RESUME_PATH_KEY: the database key under users/{uid} that stores the path
- *   of the uploaded file. Change it if your app uses a different key name.
+ * SkillPath doesn't store resumes. A resume is sent to the
+ * get_resume_dashboard Cloud Function, read in memory, and only the results
+ * are saved at users/{uid}/resumeAnalysis (see backend/resumeDashboard.js).
  */
-export const RESUME_PATH_KEY = "resumePath";
 
-export const resumeFileRef = (uid) => storageRef(getStorage(), `resume/${uid}`);
-
-/** Delete the uploaded resume file; succeeds if there was none. */
-export const deleteResumeFile = async (uid) => {
-	try {
-		await deleteObject(resumeFileRef(uid));
-	} catch (err) {
-		if (err?.code !== "storage/object-not-found") throw err;
-	}
-};
+// Where an older version of the app kept the resume itself. Cleared here
+// too, in case this account was used before the change.
+const LEGACY_RESUME_KEYS = ["resumePath", "resumeFileName", "resumeContentType", "resumeText"];
 
 /**
- * Delete the user's current resume, whichever kind it is: the uploaded file,
- * the database key that points to it, and any typed resume text. Skill levels
- * the user set for the old resume are cleared too.
- * Removing a key that doesn't exist is not an error.
+ * Delete what was saved from the user's resume: the results, the skill
+ * levels they set, when they added skills, and the resume phrases they left
+ * out (those are words from the resume too). Removing a key that doesn't
+ * exist is not an error.
  */
 export const deleteCurrentResume = async (uid) => {
-	const db = getDatabase();
-	await deleteResumeFile(uid);
-	await update(dbRef(db, `users/${uid}`), {
-		[RESUME_PATH_KEY]: null,
-		resumeFileName: null,
-		resumeContentType: null,
-		resumeText: null,
-		resumeRevision: crypto.randomUUID(),
+	const cleared = Object.fromEntries(LEGACY_RESUME_KEYS.map((key) => [key, null]));
+	await update(dbRef(getDatabase(), `users/${uid}`), {
+		...cleared,
+		resumeRevision: null,
 		resumeAnalysis: null,
 		skillLevels: null,
+		skillAddedAt: null,
+		dismissedPhrases: null,
 	});
 };
