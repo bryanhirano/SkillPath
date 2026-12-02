@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { takeAccountDeletedNote } from "../backend/account.js";
 import {
 	authErrorMessage,
 	resetPass,
 	signInUser,
 	signInWithGoogle,
 } from "../backend/firebase";
-import { takeAccountDeletedNote } from "../backend/account.js";
 import AuthLayout from "./AuthLayout.jsx";
 import { Notice } from "./ui.jsx";
 
@@ -92,7 +92,7 @@ const Login = () => {
 					<Link to="/new">Create an account</Link>
 				</div>
 			</form>
-			<div className="divider" role="separator">
+			<div className="divider">
 				<span>or</span>
 			</div>
 			<button

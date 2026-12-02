@@ -111,6 +111,7 @@ svg {
 }
 
 .visually-hidden {
+	/* biome-ignore lint/complexity/noImportantStyles: hidden text must stay hidden whatever else applies */
 	position: absolute !important;
 	width: 1px;
 	height: 1px;
@@ -305,7 +306,9 @@ svg {
 	*,
 	*::before,
 	*::after {
+		/* biome-ignore lint/complexity/noImportantStyles: the user's reduce-motion setting wins over every animation */
 		transition: none !important;
+		/* biome-ignore lint/complexity/noImportantStyles: the user's reduce-motion setting wins over every animation */
 		animation: none !important;
 	}
 }

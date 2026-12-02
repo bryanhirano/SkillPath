@@ -245,6 +245,9 @@ const AddSkill = ({ catalogSkills, exclude, onAdd, onJump }) => {
 						role="combobox"
 						aria-expanded={open && matches.length > 0}
 						aria-controls={listId}
+						aria-activedescendant={
+							open && matches[active] ? `${listId}-${active}` : undefined
+						}
 						aria-autocomplete="list"
 						autoComplete="off"
 						placeholder="Start typing, for example Docker or Splunk"
@@ -261,22 +264,24 @@ const AddSkill = ({ catalogSkills, exclude, onAdd, onJump }) => {
 						disabled={busy}
 					/>
 					{open && matches.length > 0 && (
-						<ul className="combo-list" id={listId} role="listbox">
+						<div className="combo-list" id={listId} role="listbox">
 							{matches.map((skill, i) => (
-								<li
+								<div
 									key={skill.id}
+									id={`${listId}-${i}`}
 									role="option"
+									tabIndex={-1}
 									aria-selected={i === active}
-									className={i === active ? "is-active" : ""}
+									className={`combo-option ${i === active ? "is-active" : ""}`}
 									onMouseDown={(e) => {
-										e.preventDefault();
+										e.preventDefault(); // keep focus in the input
 										choose(skill);
 									}}
 								>
 									{skill.name}
-								</li>
+								</div>
 							))}
-						</ul>
+						</div>
 					)}
 				</div>
 				<button
@@ -307,7 +312,8 @@ const UnmatchedPhrases = ({
 	const grouped = useMemo(() => {
 		const groups = {};
 		for (const skill of catalogSkills) {
-			(groups[skill.category] ??= []).push(skill);
+			if (!groups[skill.category]) groups[skill.category] = [];
+			groups[skill.category].push(skill);
 		}
 		return Object.entries(groups).sort((a, b) =>
 			categoryName(categories, a[0]).localeCompare(

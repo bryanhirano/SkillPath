@@ -1,16 +1,16 @@
 import "../App.css"; // page and component styles; tokens and base styles are in index.css
-import { Navigate, Route, Routes } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { useEffect } from "react";
 import { connect } from "react-redux";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { setAuthedUser } from "../actions/authedUsers.jsx";
 import { setLoaded } from "../actions/loaded.jsx";
 import { handleInitialData } from "../actions/shared.jsx";
 import { auth } from "../backend/firebase.jsx";
-import Login from "./Login.jsx";
-import NewUser from "./NewUser.jsx";
 import AccountPage from "./AccountPage.jsx";
 import GoalPage from "./GoalPage.jsx";
+import Login from "./Login.jsx";
+import NewUser from "./NewUser.jsx";
 import ResumeDashboard from "./ResumeDashboard.jsx";
 import ResumeSkills from "./ResumeSkills.jsx";
 import ResumeUpload from "./ResumeUpload.jsx";

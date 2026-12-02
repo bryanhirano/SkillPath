@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Link } from "react-router-dom";
 import { LEVEL_LABELS } from "../backend/skills.js";
 
@@ -35,29 +36,33 @@ export const Stepper = ({ current }) => (
  * Five level buttons (1-5). Levels up to the current one are filled.
  * `onChange(level)` is called with the clicked level.
  */
-export const LevelDots = ({ level, onChange, disabled, name }) => (
-	<div
-		className="level-dots"
-		role="radiogroup"
-		aria-label={`Your level in ${name}`}
-	>
-		{[1, 2, 3, 4, 5].map((n) => (
-			<button
-				key={n}
-				type="button"
-				role="radio"
-				aria-checked={level === n}
-				aria-label={`${n}, ${LEVEL_LABELS[n]}`}
-				title={LEVEL_LABELS[n]}
-				className={`level-dot ${n <= level ? "is-on" : ""} ${n === level ? "is-current" : ""}`}
-				onClick={() => onChange(n)}
-				disabled={disabled}
-			>
-				{n}
-			</button>
-		))}
-	</div>
-);
+/** Five numbered dots for picking a level: a group of real radio buttons, styled as dots. */
+export const LevelDots = ({ level, onChange, disabled, name }) => {
+	const group = useId(); // radio buttons in one group share a name
+	return (
+		<fieldset className="level-dots" disabled={disabled}>
+			<legend className="visually-hidden">Your level in {name}</legend>
+			{[1, 2, 3, 4, 5].map((n) => (
+				<label
+					key={n}
+					title={LEVEL_LABELS[n]}
+					className={`level-dot ${n <= level ? "is-on" : ""} ${n === level ? "is-current" : ""}`}
+				>
+					<input
+						type="radio"
+						className="visually-hidden"
+						name={group}
+						value={n}
+						checked={level === n}
+						onChange={() => onChange(n)}
+					/>
+					{n}
+					<span className="visually-hidden">, {LEVEL_LABELS[n]}</span>
+				</label>
+			))}
+		</fieldset>
+	);
+};
 
 /**
  * A five-segment bar: your level filled, the rest up to `required` hatched

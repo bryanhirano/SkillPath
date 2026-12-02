@@ -5,13 +5,8 @@
 			"title": "The Python Tutorial",
 			"provider": "python.org",
 			"url": "https://docs.python.org/3/tutorial/",
-			"skills": [
-				"python"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["python"],
+			"levels": [1, 3],
 			"format": "docs",
 			"hours": 15,
 			"cost": "free"
@@ -21,13 +16,8 @@
 			"title": "JavaScript Guide",
 			"provider": "MDN",
 			"url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide",
-			"skills": [
-				"javascript"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["javascript"],
+			"levels": [1, 3],
 			"format": "docs",
 			"hours": 20,
 			"cost": "free"
@@ -37,14 +27,8 @@
 			"title": "Learn web development",
 			"provider": "MDN",
 			"url": "https://developer.mozilla.org/en-US/docs/Learn",
-			"skills": [
-				"html-css",
-				"javascript"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["html-css", "javascript"],
+			"levels": [1, 3],
 			"format": "course",
 			"hours": 30,
 			"cost": "free"
@@ -54,13 +38,8 @@
 			"title": "Learn React",
 			"provider": "react.dev",
 			"url": "https://react.dev/learn",
-			"skills": [
-				"react"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["react"],
+			"levels": [1, 3],
 			"format": "interactive",
 			"hours": 12,
 			"cost": "free"
@@ -70,13 +49,8 @@
 			"title": "SQLBolt interactive lessons",
 			"provider": "SQLBolt",
 			"url": "https://sqlbolt.com/",
-			"skills": [
-				"sql"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["sql"],
+			"levels": [1, 3],
 			"format": "interactive",
 			"hours": 6,
 			"cost": "free"
@@ -86,13 +60,8 @@
 			"title": "Pro Git",
 			"provider": "git-scm.com",
 			"url": "https://git-scm.com/book",
-			"skills": [
-				"git"
-			],
-			"levels": [
-				1,
-				4
-			],
+			"skills": ["git"],
+			"levels": [1, 4],
 			"format": "book",
 			"hours": 15,
 			"cost": "free"
@@ -102,13 +71,8 @@
 			"title": "Docker: Get started",
 			"provider": "Docker",
 			"url": "https://docs.docker.com/get-started/",
-			"skills": [
-				"docker"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["docker"],
+			"levels": [1, 3],
 			"format": "docs",
 			"hours": 6,
 			"cost": "free"
@@ -118,13 +82,8 @@
 			"title": "scikit-learn tutorials",
 			"provider": "scikit-learn",
 			"url": "https://scikit-learn.org/stable/tutorial/",
-			"skills": [
-				"machine-learning"
-			],
-			"levels": [
-				2,
-				3
-			],
+			"skills": ["machine-learning"],
+			"levels": [2, 3],
 			"format": "docs",
 			"hours": 15,
 			"cost": "free"
@@ -134,13 +93,8 @@
 			"title": "Statistics and probability",
 			"provider": "Khan Academy",
 			"url": "https://www.khanacademy.org/math/statistics-probability",
-			"skills": [
-				"statistics"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["statistics"],
+			"levels": [1, 3],
 			"format": "course",
 			"hours": 30,
 			"cost": "free"
@@ -150,13 +104,8 @@
 			"title": "AWS Skill Builder",
 			"provider": "AWS",
 			"url": "https://skillbuilder.aws/",
-			"skills": [
-				"aws"
-			],
-			"levels": [
-				1,
-				4
-			],
+			"skills": ["aws"],
+			"levels": [1, 4],
 			"format": "course",
 			"hours": 20,
 			"cost": "free"
@@ -174,10 +123,7 @@
 				"security-monitoring",
 				"vulnerability-management"
 			],
-			"levels": [
-				1,
-				3
-			],
+			"levels": [1, 3],
 			"format": "interactive",
 			"hours": 40,
 			"cost": "free"
@@ -187,15 +133,8 @@
 			"title": "CompTIA A+, Network+ and Security+ video courses",
 			"provider": "Professor Messer",
 			"url": "https://www.professormesser.com/",
-			"skills": [
-				"cybersecurity",
-				"networking",
-				"troubleshooting"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["cybersecurity", "networking", "troubleshooting"],
+			"levels": [1, 3],
 			"format": "course",
 			"hours": 30,
 			"cost": "free"
@@ -205,13 +144,8 @@
 			"title": "CompTIA Security+ certification",
 			"provider": "CompTIA",
 			"url": "https://www.comptia.org/certifications/security",
-			"skills": [
-				"cybersecurity"
-			],
-			"levels": [
-				2,
-				3
-			],
+			"skills": ["cybersecurity"],
+			"levels": [2, 3],
 			"format": "certification",
 			"hours": 40,
 			"cost": "paid"
@@ -221,14 +155,8 @@
 			"title": "Cisco Networking Academy courses",
 			"provider": "Cisco",
 			"url": "https://www.netacad.com/",
-			"skills": [
-				"networking",
-				"network-security"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["networking", "network-security"],
+			"levels": [1, 3],
 			"format": "course",
 			"hours": 40,
 			"cost": "free"
@@ -238,13 +166,8 @@
 			"title": "Wireshark User's Guide",
 			"provider": "Wireshark",
 			"url": "https://www.wireshark.org/docs/wsug_html_chunked/",
-			"skills": [
-				"network-security"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["network-security"],
+			"levels": [1, 3],
 			"format": "docs",
 			"hours": 10,
 			"cost": "free"
@@ -254,14 +177,8 @@
 			"title": "Web Security Academy",
 			"provider": "PortSwigger",
 			"url": "https://portswigger.net/web-security",
-			"skills": [
-				"application-security",
-				"penetration-testing"
-			],
-			"levels": [
-				1,
-				4
-			],
+			"skills": ["application-security", "penetration-testing"],
+			"levels": [1, 4],
 			"format": "interactive",
 			"hours": 40,
 			"cost": "free"
@@ -271,13 +188,8 @@
 			"title": "OWASP Top 10",
 			"provider": "OWASP",
 			"url": "https://owasp.org/www-project-top-ten/",
-			"skills": [
-				"application-security"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["application-security"],
+			"levels": [1, 3],
 			"format": "docs",
 			"hours": 6,
 			"cost": "free"
@@ -287,14 +199,8 @@
 			"title": "OverTheWire wargames",
 			"provider": "OverTheWire",
 			"url": "https://overthewire.org/wargames/",
-			"skills": [
-				"linux",
-				"penetration-testing"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["linux", "penetration-testing"],
+			"levels": [1, 3],
 			"format": "interactive",
 			"hours": 20,
 			"cost": "free"
@@ -304,14 +210,8 @@
 			"title": "MITRE ATT&CK knowledge base",
 			"provider": "MITRE",
 			"url": "https://attack.mitre.org/",
-			"skills": [
-				"threat-intelligence",
-				"incident-response"
-			],
-			"levels": [
-				2,
-				4
-			],
+			"skills": ["threat-intelligence", "incident-response"],
+			"levels": [2, 4],
 			"format": "docs",
 			"hours": 10,
 			"cost": "free"
@@ -321,13 +221,8 @@
 			"title": "NIST Cybersecurity Framework",
 			"provider": "NIST",
 			"url": "https://www.nist.gov/cyberframework",
-			"skills": [
-				"security-compliance"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["security-compliance"],
+			"levels": [1, 3],
 			"format": "docs",
 			"hours": 8,
 			"cost": "free"
@@ -337,13 +232,8 @@
 			"title": "Splunk training and free courses",
 			"provider": "Splunk",
 			"url": "https://www.splunk.com/en_us/training.html",
-			"skills": [
-				"security-monitoring"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["security-monitoring"],
+			"levels": [1, 3],
 			"format": "course",
 			"hours": 15,
 			"cost": "free"
@@ -353,14 +243,8 @@
 			"title": "CyberDefenders blue-team labs",
 			"provider": "CyberDefenders",
 			"url": "https://cyberdefenders.org/",
-			"skills": [
-				"digital-forensics",
-				"incident-response"
-			],
-			"levels": [
-				2,
-				4
-			],
+			"skills": ["digital-forensics", "incident-response"],
+			"levels": [2, 4],
 			"format": "interactive",
 			"hours": 25,
 			"cost": "free"
@@ -370,15 +254,8 @@
 			"title": "Microsoft Learn training (security, identity, Windows)",
 			"provider": "Microsoft",
 			"url": "https://learn.microsoft.com/en-us/training/",
-			"skills": [
-				"iam",
-				"windows-administration",
-				"cloud-security"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["iam", "windows-administration", "cloud-security"],
+			"levels": [1, 3],
 			"format": "course",
 			"hours": 20,
 			"cost": "free"
@@ -388,13 +265,8 @@
 			"title": "PowerShell documentation",
 			"provider": "Microsoft",
 			"url": "https://learn.microsoft.com/en-us/powershell/",
-			"skills": [
-				"powershell"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["powershell"],
+			"levels": [1, 3],
 			"format": "docs",
 			"hours": 10,
 			"cost": "free"
@@ -404,13 +276,8 @@
 			"title": "Cryptography I (Stanford)",
 			"provider": "Coursera",
 			"url": "https://www.coursera.org/learn/crypto",
-			"skills": [
-				"cryptography"
-			],
-			"levels": [
-				1,
-				3
-			],
+			"skills": ["cryptography"],
+			"levels": [1, 3],
 			"format": "course",
 			"hours": 25,
 			"cost": "free"

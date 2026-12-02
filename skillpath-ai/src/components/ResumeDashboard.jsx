@@ -41,6 +41,7 @@ const ResumeDashboard = () => {
 	const [confirmingDelete, setConfirmingDelete] = useState(false);
 	const [deleting, setDeleting] = useState(false);
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reloadCount re-runs the load when the user clicks "Try again".
 	useEffect(() => {
 		if (!uid) return;
 		let cancelled = false;

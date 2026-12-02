@@ -328,9 +328,9 @@ const pendingRebuilds = new Map();
 export async function loadPathway(uid, { onRebuild } = {}) {
 	const profile = await loadSkillProfile(uid);
 	const { latestAnalysis, latestAnalysisId, savedTarget } = profile.catalog;
-	let analysis = latestAnalysis;
-	let analysisId = latestAnalysisId;
-	let progress = await loadProgress(uid, analysisId).catch(() => ({}));
+	const analysis = latestAnalysis;
+	const analysisId = latestAnalysisId;
+	const progress = await loadProgress(uid, analysisId).catch(() => ({}));
 
 	const canRebuild = Boolean(analysis && savedTarget?.roleId);
 	if (!canRebuild || !skillsChanged(analysis.inputSkills, profile.active)) {

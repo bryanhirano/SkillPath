@@ -1,9 +1,7 @@
 {
 	"focus": {
 		"name": "Cybersecurity",
-		"categories": [
-			"security"
-		],
+		"categories": ["security"],
 		"message": "SkillPath focuses on cybersecurity jobs. Paste a cybersecurity job description, or choose a job from the list."
 	},
 	"maxRequirements": 10,
@@ -85,10 +83,7 @@
 			"title": "Network Architect",
 			"onetCode": "15-1241.00",
 			"onetTitle": "Computer Network Architects",
-			"aliases": [
-				"network architect",
-				"computer network architect"
-			]
+			"aliases": ["network architect", "computer network architect"]
 		},
 		{
 			"id": "systems-administrator",
