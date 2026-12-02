@@ -495,9 +495,15 @@
 .level-dots {
 	display: flex;
 	gap: 0.35rem;
+	border: 0;
+	margin: 0;
+	padding: 0;
+	min-width: 0;
 }
 
 .level-dot {
+	display: inline-grid;
+	place-items: center;
 	width: 2.1rem;
 	height: 2.1rem;
 	border-radius: 50%;
@@ -512,7 +518,17 @@
 		border-color 0.12s;
 }
 
-.level-dot:hover:not(:disabled) {
+.level-dot:has(input:focus-visible) {
+	outline: 2px solid var(--apricot);
+	outline-offset: 3px;
+}
+
+.level-dots:disabled .level-dot {
+	cursor: default;
+	opacity: 0.6;
+}
+
+.level-dots:not(:disabled) .level-dot:hover {
 	border-color: var(--apricot);
 	color: var(--text);
 }
@@ -565,14 +581,14 @@
 	box-shadow: 0 14px 30px rgba(0, 0, 0, 0.35);
 }
 
-.combo-list li {
+.combo-option {
 	padding: 0.5rem 0.7rem;
 	border-radius: 6px;
 	cursor: pointer;
 }
 
-.combo-list li.is-active,
-.combo-list li:hover {
+.combo-option.is-active,
+.combo-option:hover {
 	background: var(--slate);
 }
 
@@ -1068,6 +1084,7 @@ legend {
 	min-width: 0;
 }
 
+/* biome-ignore lint/style/noDescendingSpecificity: unrelated to the stepper links; they never overlap */
 .resource-main a {
 	font-family: var(--font-display);
 	font-weight: 700;

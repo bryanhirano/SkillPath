@@ -35,46 +35,30 @@
 				"gaap",
 				"month-end close"
 			],
-			"prerequisites": [
-				"bookkeeping"
-			],
+			"prerequisites": ["bookkeeping"],
 			"hoursPerLevel": 20
 		},
 		{
 			"id": "quickbooks",
 			"name": "QuickBooks",
 			"category": "finance",
-			"aliases": [
-				"quickbooks online",
-				"qbo"
-			],
-			"prerequisites": [
-				"bookkeeping"
-			],
+			"aliases": ["quickbooks online", "qbo"],
+			"prerequisites": ["bookkeeping"],
 			"hoursPerLevel": 8
 		},
 		{
 			"id": "payroll",
 			"name": "Payroll",
 			"category": "finance",
-			"aliases": [
-				"payroll processing",
-				"payroll administration"
-			],
-			"prerequisites": [
-				"bookkeeping"
-			],
+			"aliases": ["payroll processing", "payroll administration"],
+			"prerequisites": ["bookkeeping"],
 			"hoursPerLevel": 10
 		},
 		{
 			"id": "budgeting",
 			"name": "Budgeting",
 			"category": "finance",
-			"aliases": [
-				"budget management",
-				"budget planning",
-				"budgets"
-			],
+			"aliases": ["budget management", "budget planning", "budgets"],
 			"prerequisites": [],
 			"hoursPerLevel": 10
 		},
@@ -89,10 +73,7 @@
 				"financial forecasting",
 				"financial analyst"
 			],
-			"prerequisites": [
-				"excel",
-				"accounting"
-			],
+			"prerequisites": ["excel", "accounting"],
 			"hoursPerLevel": 20
 		},
 		{
@@ -136,10 +117,7 @@
 			"id": "data-entry",
 			"name": "Data Entry",
 			"category": "business",
-			"aliases": [
-				"data input",
-				"typing"
-			],
+			"aliases": ["data input", "typing"],
 			"prerequisites": [],
 			"hoursPerLevel": 4
 		},
@@ -192,10 +170,7 @@
 			"id": "spanish",
 			"name": "Spanish",
 			"category": "business",
-			"aliases": [
-				"bilingual spanish",
-				"spanish language"
-			],
+			"aliases": ["bilingual spanish", "spanish language"],
 			"prerequisites": [],
 			"hoursPerLevel": 40
 		},
@@ -257,13 +232,7 @@
 			"id": "python",
 			"name": "Python",
 			"category": "programming",
-			"aliases": [
-				"python3",
-				"pandas",
-				"numpy",
-				"django",
-				"flask"
-			],
+			"aliases": ["python3", "pandas", "numpy", "django", "flask"],
 			"prerequisites": [],
 			"hoursPerLevel": 20
 		},
@@ -365,30 +334,16 @@
 			"id": "react",
 			"name": "React",
 			"category": "web",
-			"aliases": [
-				"react.js",
-				"reactjs",
-				"react native",
-				"redux"
-			],
-			"prerequisites": [
-				"javascript",
-				"html-css"
-			],
+			"aliases": ["react.js", "reactjs", "react native", "redux"],
+			"prerequisites": ["javascript", "html-css"],
 			"hoursPerLevel": 18
 		},
 		{
 			"id": "node-js",
 			"name": "Node.js",
 			"category": "web",
-			"aliases": [
-				"nodejs",
-				"express.js",
-				"expressjs"
-			],
-			"prerequisites": [
-				"javascript"
-			],
+			"aliases": ["nodejs", "express.js", "expressjs"],
+			"prerequisites": ["javascript"],
 			"hoursPerLevel": 18
 		},
 		{
@@ -414,9 +369,7 @@
 				"analyzing data",
 				"data cleaning"
 			],
-			"prerequisites": [
-				"excel"
-			],
+			"prerequisites": ["excel"],
 			"hoursPerLevel": 18
 		},
 		{
@@ -429,9 +382,7 @@
 				"data viz",
 				"reporting dashboards"
 			],
-			"prerequisites": [
-				"data-analysis"
-			],
+			"prerequisites": ["data-analysis"],
 			"hoursPerLevel": 12
 		},
 		{
@@ -439,22 +390,15 @@
 			"name": "Tableau",
 			"category": "data",
 			"aliases": [],
-			"prerequisites": [
-				"data-visualization"
-			],
+			"prerequisites": ["data-visualization"],
 			"hoursPerLevel": 10
 		},
 		{
 			"id": "power-bi",
 			"name": "Power BI",
 			"category": "data",
-			"aliases": [
-				"powerbi",
-				"power bi desktop"
-			],
-			"prerequisites": [
-				"data-visualization"
-			],
+			"aliases": ["powerbi", "power bi desktop"],
+			"prerequisites": ["data-visualization"],
 			"hoursPerLevel": 10
 		},
 		{
@@ -468,21 +412,14 @@
 				"predictive modeling",
 				"predictive modelling"
 			],
-			"prerequisites": [
-				"python",
-				"statistics"
-			],
+			"prerequisites": ["python", "statistics"],
 			"hoursPerLevel": 30
 		},
 		{
 			"id": "aws",
 			"name": "AWS",
 			"category": "cloud",
-			"aliases": [
-				"amazon web services",
-				"ec2",
-				"aws lambda"
-			],
+			"aliases": ["amazon web services", "ec2", "aws lambda"],
 			"prerequisites": [],
 			"hoursPerLevel": 18
 		},
@@ -490,14 +427,8 @@
 			"id": "docker",
 			"name": "Docker",
 			"category": "cloud",
-			"aliases": [
-				"containers",
-				"containerization",
-				"kubernetes"
-			],
-			"prerequisites": [
-				"linux"
-			],
+			"aliases": ["containers", "containerization", "kubernetes"],
+			"prerequisites": ["linux"],
 			"hoursPerLevel": 12
 		},
 		{
@@ -544,9 +475,7 @@
 				"security analyst",
 				"information assurance"
 			],
-			"prerequisites": [
-				"networking"
-			],
+			"prerequisites": ["networking"],
 			"hoursPerLevel": 25
 		},
 		{
@@ -571,13 +500,7 @@
 			"id": "c-cpp",
 			"name": "C / C++",
 			"category": "programming",
-			"aliases": [
-				"c++",
-				"cpp",
-				"c programming",
-				"c language",
-				"embedded c"
-			],
+			"aliases": ["c++", "cpp", "c programming", "c language", "embedded c"],
 			"prerequisites": [],
 			"hoursPerLevel": 25
 		},
@@ -601,10 +524,7 @@
 			"id": "ruby",
 			"name": "Ruby",
 			"category": "programming",
-			"aliases": [
-				"ruby on rails",
-				"rails"
-			],
+			"aliases": ["ruby on rails", "rails"],
 			"prerequisites": [],
 			"hoursPerLevel": 15
 		},
@@ -612,12 +532,7 @@
 			"id": "visual-basic",
 			"name": "Visual Basic / VBA",
 			"category": "programming",
-			"aliases": [
-				"visual basic",
-				"vba",
-				"vb.net",
-				"vb6"
-			],
+			"aliases": ["visual basic", "vba", "vb.net", "vb6"],
 			"prerequisites": [],
 			"hoursPerLevel": 12
 		},
@@ -671,10 +586,7 @@
 			"id": "php",
 			"name": "PHP",
 			"category": "web",
-			"aliases": [
-				"laravel",
-				"symfony"
-			],
+			"aliases": ["laravel", "symfony"],
 			"prerequisites": [],
 			"hoursPerLevel": 15
 		},
@@ -701,10 +613,7 @@
 			"id": "azure",
 			"name": "Microsoft Azure",
 			"category": "cloud",
-			"aliases": [
-				"azure",
-				"azure devops"
-			],
+			"aliases": ["azure", "azure devops"],
 			"prerequisites": [],
 			"hoursPerLevel": 18
 		},
@@ -712,10 +621,7 @@
 			"id": "gcp",
 			"name": "Google Cloud",
 			"category": "cloud",
-			"aliases": [
-				"gcp",
-				"google cloud platform"
-			],
+			"aliases": ["gcp", "google cloud platform"],
 			"prerequisites": [],
 			"hoursPerLevel": 18
 		},
@@ -760,9 +666,7 @@
 				"wireshark",
 				"network segmentation"
 			],
-			"prerequisites": [
-				"networking"
-			],
+			"prerequisites": ["networking"],
 			"hoursPerLevel": 18
 		},
 		{
@@ -784,9 +688,7 @@
 				"security operations",
 				"soc analyst"
 			],
-			"prerequisites": [
-				"networking"
-			],
+			"prerequisites": ["networking"],
 			"hoursPerLevel": 15,
 			"patterns": [
 				"\\bmonitor(?:ed|ing|s)?\\b[^.;]{0,40}\\b(?:network traffic|security alerts|alerts|logs|security events)\\b"
@@ -808,9 +710,7 @@
 				"endpoint detection",
 				"malware analysis"
 			],
-			"prerequisites": [
-				"cybersecurity"
-			],
+			"prerequisites": ["cybersecurity"],
 			"hoursPerLevel": 20,
 			"patterns": [
 				"\\b(?:respond(?:ed|ing)?|investigat(?:ed|ing|e))\\b[^.;]{0,40}\\b(?:incidents?|breach(?:es)?|alerts|malware)\\b"
@@ -833,9 +733,7 @@
 				"cvss",
 				"cve"
 			],
-			"prerequisites": [
-				"networking"
-			],
+			"prerequisites": ["networking"],
 			"hoursPerLevel": 15
 		},
 		{
@@ -858,10 +756,7 @@
 				"oscp",
 				"exploit development"
 			],
-			"prerequisites": [
-				"networking",
-				"linux"
-			],
+			"prerequisites": ["networking", "linux"],
 			"hoursPerLevel": 25
 		},
 		{
@@ -900,9 +795,7 @@
 				"e-discovery",
 				"ediscovery"
 			],
-			"prerequisites": [
-				"cybersecurity"
-			],
+			"prerequisites": ["cybersecurity"],
 			"hoursPerLevel": 22
 		},
 		{
@@ -1018,9 +911,7 @@
 				"osint",
 				"threat analysis"
 			],
-			"prerequisites": [
-				"cybersecurity"
-			],
+			"prerequisites": ["cybersecurity"],
 			"hoursPerLevel": 18
 		},
 		{
@@ -1037,19 +928,14 @@
 				"threat modeling",
 				"threat modelling"
 			],
-			"prerequisites": [
-				"network-security"
-			],
+			"prerequisites": ["network-security"],
 			"hoursPerLevel": 25
 		},
 		{
 			"id": "powershell",
 			"name": "PowerShell",
 			"category": "programming",
-			"aliases": [
-				"powershell",
-				"powershell scripting"
-			],
+			"aliases": ["powershell", "powershell scripting"],
 			"prerequisites": [],
 			"hoursPerLevel": 12
 		},

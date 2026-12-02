@@ -138,7 +138,7 @@ const NewUser = () => {
 					<Link to="/login">I already have an account</Link>
 				</div>
 			</form>
-			<div className="divider" role="separator">
+			<div className="divider">
 				<span>or</span>
 			</div>
 			<button
