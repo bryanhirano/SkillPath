@@ -6,23 +6,24 @@ from skillpath.onet_job_profiler import CSV_PATH, JobEngine
 
 
 class DataPathTests(unittest.TestCase):
-    """Verify packaged catalog and occupation data paths."""
-
+    """The bundled data files load from their expected paths."""
     def test_real_catalog_loads(self):
-        """Load the catalog from its packaged data files."""
+        """load_catalog() finds and loads the shipped catalog."""
         catalog = load_catalog()
-        self.assertIn("software-developer", catalog.roles)
+        self.assertIn("information-security-analyst", catalog.roles)
 
     def test_role_onet_codes_exist_in_occupation_csv(self):
-        """Ensure every catalog O*NET code has a matching CSV title."""
+        """Every role's O*NET code is in the bundled occupation CSV."""
         self.assertTrue(CSV_PATH.exists(), CSV_PATH)
         engine = JobEngine()
         for role in load_catalog().roles.values():
             if role.onet_code:
-                # pylint: disable=protected-access
-                occupation_title = engine._get_occupation_title(role.onet_code)
-                # pylint: enable=protected-access
-                self.assertIsNotNone(occupation_title, role.id)
+                # The title lookup is private; it is the simplest way to ask
+                # "is this code in the CSV?".
+                title = engine._get_occupation_title(  # pylint: disable=protected-access
+                    role.onet_code
+                )
+                self.assertIsNotNone(title, role.id)
 
 
 if __name__ == "__main__":

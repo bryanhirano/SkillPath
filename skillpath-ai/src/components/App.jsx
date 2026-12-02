@@ -1,10 +1,5 @@
-import "../App.css";
+import "../App.css"; // page and component styles; tokens and base styles are in index.css
 import { Navigate, Route, Routes } from "react-router-dom";
-import "bootstrap";
-import "bootstrap/dist/css/bootstrap.css";
-import "../layout.css"; // after App.css and Bootstrap: full-width page, fixed toolbar
-import { library } from "@fortawesome/fontawesome-svg-core";
-import { faBars } from "@fortawesome/free-solid-svg-icons";
 import { onAuthStateChanged } from "firebase/auth";
 import { useEffect } from "react";
 import { connect } from "react-redux";
@@ -14,13 +9,13 @@ import { handleInitialData } from "../actions/shared.jsx";
 import { auth } from "../backend/firebase.jsx";
 import Login from "./Login.jsx";
 import NewUser from "./NewUser.jsx";
+import AccountPage from "./AccountPage.jsx";
+import GoalPage from "./GoalPage.jsx";
 import ResumeDashboard from "./ResumeDashboard.jsx";
 import ResumeSkills from "./ResumeSkills.jsx";
 import ResumeUpload from "./ResumeUpload.jsx";
 import Toolbar from "./Toolbar.jsx";
 import Training from "./Training.jsx";
-
-library.add(faBars);
 
 // authedUser: null when logged out, the Firebase uid when logged in.
 // loaded:     null until Firebase reports the login state; then
@@ -77,14 +72,18 @@ function App({ authedUser, loaded, dispatch }) {
 	// Logged in
 	return (
 		<div className="App">
-			<Toolbar></Toolbar>
-			<Routes>
-				<Route path="/resume" element={<ResumeUpload />} />
-				<Route path="/skills" element={<ResumeSkills />} />
-				<Route path="/dashboard" element={<ResumeDashboard />} />
-				<Route path="/training" element={<Training />} />
-				<Route path="*" element={<Navigate to="/dashboard" replace />} />
-			</Routes>
+			<Toolbar />
+			<main className="app-main" id="main">
+				<Routes>
+					<Route path="/resume" element={<ResumeUpload />} />
+					<Route path="/skills" element={<ResumeSkills />} />
+					<Route path="/goal" element={<GoalPage />} />
+					<Route path="/dashboard" element={<ResumeDashboard />} />
+					<Route path="/training" element={<Training />} />
+					<Route path="/account" element={<AccountPage />} />
+					<Route path="*" element={<Navigate to="/dashboard" replace />} />
+				</Routes>
+			</main>
 		</div>
 	);
 }

@@ -1,14 +1,10 @@
+"""Tests for the education details in the resume-analysis response."""
 
-"""Tests for the Firebase resume-analysis response."""
+import unittest
 
-from types import SimpleNamespace
-from unittest.mock import patch
+from tests.fakes import FakeDatabase, fake_firebase, import_main, request
 
-import main
-
-
-def test_analyze_resume_returns_education_details():
-    resume_text = """
+RESUME = """
 EDUCATION
 Bachelor of Science in Computer Science
 University of Houston-Downtown
@@ -21,22 +17,32 @@ EXPERIENCE
 3 years of experience in technical support
 """
 
-    fake_request = SimpleNamespace(
-        auth=SimpleNamespace(uid="test-user")
-    )
 
-    with patch.object(
-        main,
-        "_load_resume_text",
-        return_value=("sample-resume.pdf", resume_text),
-    ):
-        result = main.analyze_resume.__wrapped__.__wrapped__(fake_request)
-    assert result["status"] == "success"
-    assert result["education"] == ["Bachelor's Degree"]
+class ResumeIntegrationTests(unittest.TestCase):
+    """get_resume_dashboard() returns and saves the education details."""
 
-    details = result["educationDetails"]
-    assert len(details) == 1
-    assert details[0]["degree_level"] == "bachelor"
-    assert details[0]["field"] == "Computer Science"
-    assert details[0]["graduation_status"] == "expected"
-    assert details[0]["graduation_date"] == "December 2026"
+    def setUp(self):
+        """Import main.py against an empty fake database."""
+        self.database = FakeDatabase()
+        self.main = import_main(self, fake_firebase(self.database))
+
+    def test_analysis_returns_education_details(self):
+        """A pasted resume gives the degree list and one detailed education record."""
+        out = self.main.get_resume_dashboard(request("test-user", {"resume": {"text": RESUME}}))
+        analysis = out["analysis"]
+        self.assertEqual(analysis["status"], "success")
+        self.assertEqual(analysis["education"], ["Bachelor's Degree"])
+
+        details = analysis["educationDetails"]
+        self.assertEqual(len(details), 1)
+        self.assertEqual(details[0]["degree_level"], "bachelor")
+        self.assertEqual(details[0]["field"], "Computer Science")
+        self.assertEqual(details[0]["graduation_status"], "expected")
+        self.assertEqual(details[0]["graduation_date"], "December 2026")
+
+        saved = self.database.data["users"]["test-user"]["resumeAnalysis"]["analysis"]
+        self.assertEqual(saved["educationDetails"], details)
+
+
+if __name__ == "__main__":
+    unittest.main()

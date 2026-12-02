@@ -14,11 +14,13 @@ from firebase_functions import https_fn, options
 from skillpath.catalog import load_catalog
 from skillpath.extraction import get_default_tagger
 from skillpath.gap import InputError
-from skillpath.targets import role_options, select_target
+from skillpath.targets import role_options, select_target, skill_options
 
 log = logging.getLogger(__name__)
 
+
 def _require_uid(req: https_fn.CallableRequest) -> str:
+    """The caller's user id, or an UNAUTHENTICATED error if not signed in."""
     if req.auth is None or not req.auth.uid:
         raise https_fn.HttpsError(
             https_fn.FunctionsErrorCode.UNAUTHENTICATED, "Sign in to choose a target job."
@@ -28,17 +30,21 @@ def _require_uid(req: https_fn.CallableRequest) -> str:
 
 @https_fn.on_call()
 def list_target_roles(req: https_fn.CallableRequest) -> dict:
-    """Return the selectable roles plus the user's saved target and latest analysis."""
+    """Return the selectable roles and skills, plus the user's saved target and latest analysis."""
     uid = _require_uid(req)
     profile = db.reference(f"users/{uid}/profile").get() or {}
     latest = None
     latest_id = profile.get("latestAnalysisId")
     if latest_id:
         latest = db.reference(f"users/{uid}/analyses/{latest_id}").get()
+    catalog = load_catalog()
     return {
         "status": "success",
-        "roles": role_options(load_catalog()),
+        "roles": role_options(catalog),
+        "skills": skill_options(catalog),
+        "categories": catalog.categories,
         "savedTarget": profile.get("target"),
+        "latestAnalysisId": latest_id if latest else None,
         "latestAnalysis": latest,
     }
 
