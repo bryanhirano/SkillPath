@@ -126,6 +126,7 @@ class BertSpanTagger:  # pylint: disable=too-few-public-methods
     """Wraps one or more Hugging Face BIO token-classification models."""
 
     def __init__(self, model_ids: tuple[str, ...] = DEFAULT_MODELS, batch_size: int = 16):
+        """Load each Hugging Face model; models that fail to load are skipped."""
         # Model files are downloaded on first use; keep them somewhere writable.
         os.environ.setdefault("HF_HOME", MODEL_CACHE_DIR)
         # Heavyweight dependency; imported only when BERT tagging is enabled.
@@ -362,57 +363,59 @@ LEVEL_NAMES = {1: "Awareness", 2: "Beginner", 3: "Intermediate", 4: "Advanced", 
 
 
 def _lvl(level: int) -> str:
+    """Level as shown in reasons, e.g. "Intermediate (3)"."""
     return f"{LEVEL_NAMES[level]} ({level})"
 
 
-def explain_level(mentions: list[tuple[str, str]]) -> tuple[int, list[str]]:
-    """Heuristic 1-5 proficiency estimate, plus one plain sentence per rule applied.
-
-    ``mentions`` are (sentence, matched text) pairs. Years of experience only
-    count when stated close to the skill ("4 years of SQL", "Python (6 yrs)"),
-    not for a sentence's overall experience. The reasons are shown to users so
-    they can judge the estimate and correct it.
-    """
-    unique = list(dict.fromkeys(mentions))
-    sentences = list(dict.fromkeys(s for s, _ in unique))
-    n = len(sentences)
-    level = 3 if n >= 3 else 2
-    reasons = [
-        f"Mentioned in {n} sentence{'s' if n != 1 else ''}, so it starts at {_lvl(level)}."
-        + ("" if n >= 3 else f" 3 or more mentions would start at {_lvl(3)}.")
-    ]
-
+def _years_near_skill(unique: list[tuple[str, str]]) -> list[tuple[int, str]]:
+    """(years, phrase) pairs stated within YEARS_WINDOW characters of the skill."""
     years: list[tuple[int, str]] = []
     for sentence, text in unique:
         pos = sentence.lower().find(text.lower())
-        for m in YEARS.finditer(sentence):
-            near_start = abs(m.end() - pos) <= YEARS_WINDOW
-            near_end = abs(m.start() - (pos + len(text))) <= YEARS_WINDOW
-            if pos >= 0 and (near_start or near_end):
-                years.append((int(m.group(1)), m.group(0).strip()))
-    if years:
-        y, phrase = max(years)
-        floor = 2 if y < 1 else 3 if y <= 2 else 4 if y <= 5 else 5
-        if floor > level:
-            reasons.append(f"\u201c{phrase}\u201d stated next to it: raised to {_lvl(floor)}.")
-            level = floor
-        else:
-            reasons.append(
-                f"\u201c{phrase}\u201d stated next to it: supports {_lvl(floor)}, "
-                "no change."
-            )
+        if pos < 0:
+            continue
+        for match in YEARS.finditer(sentence):
+            near_start = abs(match.end() - pos) <= YEARS_WINDOW
+            near_end = abs(match.start() - (pos + len(text))) <= YEARS_WINDOW
+            if near_start or near_end:
+                years.append((int(match.group(1)), match.group(0).strip()))
+    return years
 
-    # Look for wording cues around the skill, not inside its own name: the
-    # "Basic" in "Visual Basic" or the "led" that matched Leadership is not a cue.
-    context = dict.fromkeys(sentences, "")
+
+def _apply_years(level: int, years: list[tuple[int, str]], reasons: list[str]) -> int:
+    """Raise ``level`` to the floor implied by the most years stated, if higher."""
+    if not years:
+        return level
+    most, phrase = max(years)
+    # Under a year: Beginner; 1-2: Intermediate; 3-5: Advanced; 6+: Expert.
+    floor = 2 if most < 1 else 3 if most <= 2 else 4 if most <= 5 else 5
+    if floor > level:
+        reasons.append(f"\u201c{phrase}\u201d stated next to it: raised to {_lvl(floor)}.")
+        return floor
+    reasons.append(
+        f"\u201c{phrase}\u201d stated next to it: supports {_lvl(floor)}, no change."
+    )
+    return level
+
+
+def _wording_context(sentences: list[str], unique: list[tuple[str, str]]) -> list[str]:
+    """Each sentence with the skill's own matched text removed.
+
+    Wording cues are looked for around the skill, not inside its own name: the
+    "Basic" in "Visual Basic" or the "led" that matched Leadership is not a cue.
+    """
+    context = []
     for sentence in sentences:
         rest = sentence
         for other, text in unique:
             if other == sentence and text:
                 rest = re.sub(re.escape(text), " ", rest, flags=re.I)
-        context[sentence] = rest
-    around = list(context.values())
+        context.append(rest)
+    return context
 
+
+def _apply_wording(level: int, around: list[str], reasons: list[str]) -> int:
+    """Strong wording adds one level; only-beginner wording caps it at Beginner."""
     strong = next((m.group(0) for s in around if (m := STRONG_CUES.search(s))), None)
     if strong:
         new = min(5, level + 1)
@@ -433,7 +436,29 @@ def explain_level(mentions: list[tuple[str, str]]) -> tuple[int, list[str]]:
         else:
             reasons.append(f"Beginner wording (\u201c{weak}\u201d) keeps it at {_lvl(level)}.")
         level = min(level, 2)
+    return level
 
+
+def explain_level(mentions: list[tuple[str, str]]) -> tuple[int, list[str]]:
+    """Heuristic 1-5 proficiency estimate, plus one plain sentence per rule applied.
+
+    ``mentions`` are (sentence, matched text) pairs. Years of experience only
+    count when stated close to the skill ("4 years of SQL", "Python (6 yrs)"),
+    not for a sentence's overall experience. The reasons are shown to users so
+    they can judge the estimate and correct it.
+    """
+    unique = list(dict.fromkeys(mentions))
+    sentences = list(dict.fromkeys(s for s, _ in unique))
+    count = len(sentences)
+    # Starting point: 3+ separate sentences suggest regular use.
+    level = 3 if count >= 3 else 2
+    reasons = [
+        f"Mentioned in {count} sentence{'s' if count != 1 else ''}, "
+        f"so it starts at {_lvl(level)}."
+        + ("" if count >= 3 else f" 3 or more mentions would start at {_lvl(3)}.")
+    ]
+    level = _apply_years(level, _years_near_skill(unique), reasons)
+    level = _apply_wording(level, _wording_context(sentences, unique), reasons)
     return max(1, min(5, level)), reasons
 
 
@@ -464,6 +489,7 @@ def apply_level_overrides(skills: list[dict], overrides) -> list[dict]:
 
 
 def _snippet(sentence: str, needle: str, width: int = 140) -> str:
+    """The sentence, or a window of ``width`` characters around ``needle`` if longer."""
     if len(sentence) <= width:
         return sentence
     idx = max(0, sentence.lower().find(needle.lower()))
@@ -471,8 +497,11 @@ def _snippet(sentence: str, needle: str, width: int = 140) -> str:
     return ("…" if start else "") + sentence[start:start + width].strip() + "…"
 
 
-# pylint: disable=too-many-locals
-def extract_skills(text: str, catalog: Catalog, tagger: SpanTagger | None = None) -> dict:
+# One pass that gathers matches, evidence and levels; splitting it would mean
+# passing the same five collections between helpers.
+def extract_skills(  # pylint: disable=too-many-locals
+    text: str, catalog: Catalog, tagger: SpanTagger | None = None
+) -> dict:
     """Identify skills in text and return estimates with evidence and metadata."""
     sentences = split_sentences(text)
     mentions, unmapped = find_mentions(sentences, catalog, tagger)

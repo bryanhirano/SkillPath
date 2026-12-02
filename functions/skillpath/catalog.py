@@ -78,7 +78,7 @@ class Resource:  # pylint: disable=too-many-instance-attributes
 
 
 @dataclass
-class Catalog:
+class Catalog:  # pylint: disable=too-many-instance-attributes
     """In-memory skills, roles, resources, and precomputed skill indexes."""
 
     categories: dict[str, str]
@@ -171,6 +171,7 @@ class Catalog:
             "roles": self.public_roles(),
         }
 
+
 def normalize_text(text: str) -> str:
     """Normalize text for case- and whitespace-insensitive matching."""
     return re.sub(r"\s+", " ", text.strip().lower())
@@ -237,29 +238,31 @@ def load_catalog() -> Catalog:
     return catalog
 
 
-def validate_catalog(catalog: Catalog) -> None:
-    """Fail fast on dangling references or prerequisite cycles in the seed data."""
+def _check_references(catalog: Catalog) -> None:
+    """Every id the data refers to (category, prerequisite, skill) must exist."""
     for skill in catalog.skills.values():
         if skill.category not in catalog.categories:
             raise ValueError(f"Skill {skill.id} has unknown category {skill.category}")
-        for p in skill.prerequisites:
-            if p not in catalog.skills:
-                raise ValueError(f"Skill {skill.id} has unknown prerequisite {p}")
+        for prereq in skill.prerequisites:
+            if prereq not in catalog.skills:
+                raise ValueError(f"Skill {skill.id} has unknown prerequisite {prereq}")
     for role in catalog.roles.values():
         for q in role.requirements:
             if q.skill_id not in catalog.skills:
                 raise ValueError(f"Role {role.id} requires unknown skill {q.skill_id}")
-    focus = catalog.focus or {}
-    for category in focus.get("categories", []):
+    for category in (catalog.focus or {}).get("categories", []):
         if category not in catalog.categories:
             raise ValueError(f"Focus category {category} is not a skill category")
     for res in catalog.resources:
-        for s in res.skills:
-            if s not in catalog.skills:
-                raise ValueError(f"Resource {res.id} references unknown skill {s}")
+        for sid in res.skills:
+            if sid not in catalog.skills:
+                raise ValueError(f"Resource {res.id} references unknown skill {sid}")
 
-    visiting: set[str] = set()
-    done: set[str] = set()
+
+def _check_prerequisite_cycles(catalog: Catalog) -> None:
+    """Depth-first search over prerequisites; a skill seen twice on one path is a cycle."""
+    visiting: set[str] = set()  # on the current path
+    done: set[str] = set()  # fully explored, known to be cycle-free
 
     def visit(sid: str, trail: list[str]) -> None:
         if sid in done:
@@ -267,10 +270,16 @@ def validate_catalog(catalog: Catalog) -> None:
         if sid in visiting:
             raise ValueError("Prerequisite cycle: " + " -> ".join(trail + [sid]))
         visiting.add(sid)
-        for p in catalog.skills[sid].prerequisites:
-            visit(p, trail + [sid])
+        for prereq in catalog.skills[sid].prerequisites:
+            visit(prereq, trail + [sid])
         visiting.discard(sid)
         done.add(sid)
 
     for sid in catalog.skills:
         visit(sid, [])
+
+
+def validate_catalog(catalog: Catalog) -> None:
+    """Fail fast on dangling references or prerequisite cycles in the seed data."""
+    _check_references(catalog)
+    _check_prerequisite_cycles(catalog)

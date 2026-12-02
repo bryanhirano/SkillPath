@@ -111,6 +111,7 @@ def skills_in_text(text: str, catalog: Catalog) -> list[tuple[str, str]]:
 
 
 def _category_skills(title: str, catalog: Catalog) -> list[str]:
+    """Catalog skills implied by a technology category title ("Database software")."""
     lowered = title.lower()
     return [
         sid for keyword, sid in TECH_CATEGORY_RULES
@@ -119,35 +120,38 @@ def _category_skills(title: str, catalog: Catalog) -> list[str]:
 
 
 def _importance(score: float) -> int:
+    """Requirement importance (2-5) from an evidence score (0-100)."""
     return 5 if score >= 85 else 4 if score >= 72 else 3 if score >= 60 else 2
 
 
 def _level(score: float) -> int:
+    """Required level (2-4) from an evidence score (0-100)."""
     return 4 if score >= 85 else 3 if score >= 65 else 2
 
 
-def collect_evidence(profile, catalog: Catalog) -> tuple[dict[str, list[Evidence]], dict[str, list[str]]]:
-    """Gather, per catalog skill, every piece of the profile that points to it.
+Evidences = dict[str, list[Evidence]]
+Unmapped = dict[str, list[str]]
 
-    Returns (evidence by skill id, unmapped items by profile section).
-    """
-    evidence: dict[str, list[Evidence]] = defaultdict(list)
-    unmapped: dict[str, list[str]] = defaultdict(list)
 
+def _element_evidence(profile, catalog: Catalog, evidence: Evidences, unmapped: Unmapped) -> None:
+    """O*NET skills and knowledge areas, mapped through ELEMENT_MAP."""
     for kind, items in (("skill", profile.skills), ("knowledge", profile.knowledge)):
         for item in items:
             sid = ELEMENT_MAP.get(item.name)
-            if sid and sid in catalog.skills:
-                if item.importance is None:
-                    evidence[sid].append(Evidence(SCORE_ELEMENT_UNRATED, f"O*NET {kind}: {item.name} (not rated)"))
-                else:
-                    evidence[sid].append(Evidence(float(item.importance), f"O*NET {kind}: {item.name} ({item.importance})"))
-            else:
+            if not (sid and sid in catalog.skills):
                 unmapped[kind].append(item.name)
+            elif item.importance is None:
+                source = f"O*NET {kind}: {item.name} (not rated)"
+                evidence[sid].append(Evidence(SCORE_ELEMENT_UNRATED, source))
+            else:
+                source = f"O*NET {kind}: {item.name} ({item.importance})"
+                evidence[sid].append(Evidence(float(item.importance), source))
 
+
+def _task_evidence(profile, catalog: Catalog, evidence: Evidences) -> None:
+    """Tasks and detailed work activities that name or describe a catalog skill."""
     for task in profile.tasks:
-        hits = skills_in_text(task.title, catalog)
-        for sid, _ in hits:
+        for sid, _ in skills_in_text(task.title, catalog):
             score = float(task.importance) if task.importance is not None else SCORE_TASK_DEFAULT
             evidence[sid].append(Evidence(score, f"Task: {task.title}"))
 
@@ -155,24 +159,45 @@ def collect_evidence(profile, catalog: Catalog) -> tuple[dict[str, list[Evidence
         for sid, _ in skills_in_text(activity.title, catalog):
             evidence[sid].append(Evidence(SCORE_ACTIVITY, f"Work activity: {activity.title}"))
 
+
+def _technology_evidence(
+    profile, catalog: Catalog, evidence: Evidences, unmapped: Unmapped
+) -> None:
+    """Technology examples, falling back to the category when no example maps."""
     for category in profile.technology_skills:
         mapped_example = False
         for example in category.examples:
             hits = skills_in_text(example.title, catalog)
-            for sid, _ in hits:
-                mapped_example = True
-                score = SCORE_TECH_HOT if example.hot_technology else SCORE_TECH
-                hot = ", hot technology" if example.hot_technology else ""
-                evidence[sid].append(Evidence(score, f"Technology: {example.title}{hot}"))
             if not hits:
                 unmapped["technology"].append(example.title)
+            # Hot technologies (in demand in job postings) count a little more.
+            score = SCORE_TECH_HOT if example.hot_technology else SCORE_TECH
+            hot = ", hot technology" if example.hot_technology else ""
+            for sid, _ in hits:
+                mapped_example = True
+                evidence[sid].append(Evidence(score, f"Technology: {example.title}{hot}"))
         if not mapped_example:
+            source = f"Technology category: {category.category}"
             for sid in _category_skills(category.category, catalog):
-                evidence[sid].append(Evidence(SCORE_TECH_CATEGORY, f"Technology category: {category.category}"))
+                evidence[sid].append(Evidence(SCORE_TECH_CATEGORY, source))
+
+
+def collect_evidence(profile, catalog: Catalog) -> tuple[Evidences, Unmapped]:
+    """Gather, per catalog skill, every piece of the profile that points to it.
+
+    Returns (evidence by skill id, unmapped items by profile section).
+    """
+    evidence: Evidences = defaultdict(list)
+    unmapped: Unmapped = defaultdict(list)
+    _element_evidence(profile, catalog, evidence, unmapped)
+    _task_evidence(profile, catalog, evidence)
+    _technology_evidence(profile, catalog, evidence, unmapped)
     return evidence, unmapped
 
 
-def requirements_from_profile(profile, catalog: Catalog, max_requirements: int = 10) -> tuple[list[dict], dict[str, list[str]]]:
+def requirements_from_profile(
+    profile, catalog: Catalog, max_requirements: int = 10
+) -> tuple[list[dict], Unmapped]:
     """Requirements for one occupation, strongest first, plus what could not be mapped.
 
     Each requirement is ``{skillId, level, importance, score, basis}``; ``basis``
@@ -197,7 +222,9 @@ def requirements_from_profile(profile, catalog: Catalog, max_requirements: int =
     return rows[:max_requirements], {k: sorted(set(v)) for k, v in unmapped.items()}
 
 
-def role_from_profile(occupation: dict, profile, catalog: Catalog, max_requirements: int = 10) -> tuple[dict, dict]:
+def role_from_profile(
+    occupation: dict, profile, catalog: Catalog, max_requirements: int = 10
+) -> tuple[dict, dict]:
     """A roles.json entry for one configured occupation, plus its unmapped items."""
     requirements, unmapped = requirements_from_profile(profile, catalog, max_requirements)
     if len(requirements) < 3:

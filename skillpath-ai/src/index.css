@@ -1,111 +1,308 @@
+/*
+ * SkillPath theme: design tokens, base elements, forms and buttons.
+ * Component and page styles live in App.css.
+ *
+ * Palette
+ *   ink     #181A2F  page background
+ *   harbor  #242E49  raised surfaces: panels, inputs
+ *   slate   #37415C  lines, empty level segments, quiet controls
+ *   apricot #FDA481  your progress: chosen levels, primary actions, links
+ *   signal  #B4182D  what is still missing: gaps, required-but-not-yet
+ *   wine    #54162B  quiet emphasis behind signal: selected chips, notices
+ */
+
 :root {
-	--text: #6b6375;
-	--text-h: #08060d;
-	--bg: #fff;
-	--border: #e5e4e7;
-	--code-bg: #f4f3ec;
-	--accent: #aa3bff;
-	--accent-bg: rgba(170, 59, 255, 0.1);
-	--accent-border: rgba(170, 59, 255, 0.5);
-	--social-bg: rgba(244, 243, 236, 0.5);
-	--shadow:
-		rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+	--ink: #181a2f;
+	--harbor: #242e49;
+	--slate: #37415c;
+	--apricot: #fda481;
+	--signal: #b4182d;
+	--wine: #54162b;
 
-	--sans: system-ui, "Segoe UI", Roboto, sans-serif;
-	--heading: system-ui, "Segoe UI", Roboto, sans-serif;
-	--mono: ui-monospace, Consolas, monospace;
+	--text: #f6ede6;
+	--muted: #b1b7cc;
+	--faint: #8890a8;
+	--line: rgba(177, 183, 204, 0.16);
+	--line-strong: rgba(177, 183, 204, 0.32);
+	--apricot-soft: rgba(253, 164, 129, 0.14);
+	--signal-text: #ff9aa6; /* readable red on ink, for error text */
+	--hatch: repeating-linear-gradient(
+		-45deg,
+		var(--signal) 0 5px,
+		var(--wine) 5px 9px
+	);
 
-	font: 18px / 145% var(--sans);
-	letter-spacing: 0.18px;
-	color-scheme: light dark;
+	--font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+	--font-body: "Public Sans", "Segoe UI", system-ui, sans-serif;
+
+	--radius: 10px;
+	--radius-lg: 16px;
+	--page: 1120px;
+	--narrow: 760px;
+
+	color-scheme: dark;
+	font-family: var(--font-body);
+	font-size: 16px;
+	line-height: 1.55;
 	color: var(--text);
-	background: var(--bg);
-	font-synthesis: none;
-	text-rendering: optimizeLegibility;
+	background: var(--ink);
 	-webkit-font-smoothing: antialiased;
-	-moz-osx-font-smoothing: grayscale;
-
-	@media (max-width: 1024px) {
-		font-size: 16px;
-	}
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--text: #9ca3af;
-		--text-h: #f3f4f6;
-		--bg: #16171d;
-		--border: #2e303a;
-		--code-bg: #1f2028;
-		--accent: #c084fc;
-		--accent-bg: rgba(192, 132, 252, 0.15);
-		--accent-border: rgba(192, 132, 252, 0.5);
-		--social-bg: rgba(47, 48, 58, 0.5);
-		--shadow:
-			rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-	}
-
-	#social .button-icon {
-		filter: invert(1) brightness(2);
-	}
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
 }
 
 body {
 	margin: 0;
-}
-
-#root {
-	width: 1126px;
-	max-width: 100%;
-	margin: 0 auto;
-	text-align: center;
-	border-inline: 1px solid var(--border);
-	min-height: 100svh;
-	display: flex;
-	flex-direction: column;
-	box-sizing: border-box;
+	min-width: 320px;
+	min-height: 100vh;
+	background: var(--ink);
 }
 
 h1,
-h2 {
-	font-family: var(--heading);
-	font-weight: 500;
-	color: var(--text-h);
+h2,
+h3,
+h4 {
+	font-family: var(--font-display);
+	font-weight: 700;
+	line-height: 1.1;
+	margin: 0 0 0.5rem;
+	letter-spacing: -0.01em;
 }
 
 h1 {
-	font-size: 56px;
-	letter-spacing: -1.68px;
-	margin: 32px 0;
-	@media (max-width: 1024px) {
-		font-size: 36px;
-		margin: 20px 0;
-	}
+	font-size: clamp(2.25rem, 1.6rem + 2.6vw, 3.6rem);
+	letter-spacing: -0.025em;
+	font-weight: 800;
 }
+
 h2 {
-	font-size: 24px;
-	line-height: 118%;
-	letter-spacing: -0.24px;
-	margin: 0 0 8px;
-	@media (max-width: 1024px) {
-		font-size: 20px;
-	}
+	font-size: clamp(1.5rem, 1.3rem + 0.8vw, 2rem);
 }
+
+h3 {
+	font-size: 1.25rem;
+}
+
 p {
-	margin: 0;
+	margin: 0 0 1rem;
 }
 
-code,
-.counter {
-	font-family: var(--mono);
+a {
+	color: var(--apricot);
+	text-underline-offset: 3px;
+}
+
+a:hover {
+	color: #ffc2a9;
+}
+
+:focus-visible {
+	outline: 2px solid var(--apricot);
+	outline-offset: 3px;
+}
+
+img,
+svg {
+	max-width: 100%;
+}
+
+.visually-hidden {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+.muted {
+	color: var(--muted);
+}
+
+.small {
+	font-size: 0.875rem;
+}
+
+/* ------------------------------------------------------------ forms */
+
+.field {
+	margin-bottom: 1.5rem;
+}
+
+.label {
+	display: block;
+	font-family: var(--font-display);
+	font-weight: 700;
+	margin-bottom: 0.5rem;
+}
+
+.label .optional {
+	font-family: var(--font-body);
+	font-weight: 400;
+	color: var(--muted);
+	font-size: 0.9rem;
+}
+
+.hint {
+	display: block;
+	color: var(--muted);
+	font-size: 0.875rem;
+	margin-top: 0.4rem;
+}
+
+.input,
+.select,
+.textarea {
+	width: 100%;
+	font: inherit;
+	color: var(--text);
+	background: var(--harbor);
+	border: 1px solid var(--line-strong);
+	border-radius: var(--radius);
+	padding: 0.75rem 0.9rem;
+}
+
+.textarea {
+	min-height: 14rem;
+	resize: vertical;
+}
+
+.input::placeholder,
+.textarea::placeholder {
+	color: var(--faint);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+	outline: none;
+	border-color: var(--apricot);
+	box-shadow: 0 0 0 3px var(--apricot-soft);
+}
+
+/* ---------------------------------------------------------- buttons */
+
+.btn {
 	display: inline-flex;
-	border-radius: 4px;
-	color: var(--text-h);
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: 1rem;
+	line-height: 1.2;
+	padding: 0.8rem 1.4rem;
+	border-radius: var(--radius);
+	border: 2px solid transparent;
+	cursor: pointer;
+	text-decoration: none;
+	transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
-code {
-	font-size: 15px;
-	line-height: 135%;
-	padding: 4px 8px;
-	background: var(--code-bg);
+.btn:disabled {
+	cursor: not-allowed;
+	opacity: 0.55;
+}
+
+.btn-primary {
+	background: var(--apricot);
+	color: var(--ink);
+}
+
+.btn-primary:hover:not(:disabled) {
+	background: #ffb899;
+	color: var(--ink);
+}
+
+.btn-outline {
+	background: transparent;
+	color: var(--text);
+	border-color: var(--line-strong);
+}
+
+.btn-outline:hover:not(:disabled) {
+	border-color: var(--apricot);
+	color: var(--text);
+}
+
+/* Only for actions that destroy data, like deleting an account. */
+.btn-danger {
+	background: var(--signal);
+	border-color: var(--signal);
+	color: var(--text);
+}
+
+.btn-danger:hover:not(:disabled) {
+	background: #9a1426;
+}
+
+.btn-small {
+	padding: 0.45rem 0.85rem;
+	font-size: 0.9rem;
+}
+
+.btn-block {
+	width: 100%;
+}
+
+.link-button {
+	font: inherit;
+	color: var(--apricot);
+	background: none;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.link-button:hover {
+	color: #ffc2a9;
+}
+
+.link-button:disabled {
+	color: var(--faint);
+	cursor: not-allowed;
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1rem 1.75rem;
+	margin-top: 2rem;
+}
+
+/* ---------------------------------------------------------- notices */
+
+.notice {
+	border-radius: var(--radius);
+	padding: 0.8rem 1rem;
+	margin-bottom: 1.25rem;
+	border: 1px solid var(--line-strong);
+	background: var(--harbor);
+}
+
+.notice-error {
+	border-color: rgba(180, 24, 45, 0.7);
+	background: rgba(84, 22, 43, 0.55);
+	color: #ffd9de;
+}
+
+.notice-info {
+	border-color: rgba(253, 164, 129, 0.35);
+	background: var(--apricot-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition: none !important;
+		animation: none !important;
+	}
 }

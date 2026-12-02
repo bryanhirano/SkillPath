@@ -68,6 +68,7 @@ def analyze(
 
 
 def _summary(title: str, gaps: dict, pathway: dict) -> str:
+    """One-paragraph summary shown at the top of the pathway page."""
     if not gaps["gaps"]:
         return (
             f"You already meet every core requirement for {title}. "

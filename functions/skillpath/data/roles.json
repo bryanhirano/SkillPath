@@ -586,6 +586,73 @@
 					"importance": 3
 				}
 			]
+		},
+		{
+			"id": "software-developer",
+			"title": "Software Developer",
+			"onetCode": "15-1252.00",
+			"onetTitle": "Software Developers",
+			"aliases": [
+				"software developer",
+				"software engineer",
+				"software development engineer",
+				"application developer",
+				"backend developer",
+				"full stack developer",
+				"full-stack developer"
+			],
+			"requirements": [
+				{
+					"skillId": "software-design",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "python",
+					"level": 4,
+					"importance": 5
+				},
+				{
+					"skillId": "sql",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "git",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "software-testing",
+					"level": 3,
+					"importance": 4
+				},
+				{
+					"skillId": "problem-solving",
+					"level": 4,
+					"importance": 4
+				},
+				{
+					"skillId": "javascript",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "apis",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "application-security",
+					"level": 3,
+					"importance": 3
+				},
+				{
+					"skillId": "agile",
+					"level": 2,
+					"importance": 3
+				}
+			]
 		}
 	]
 }

@@ -31,6 +31,25 @@ def role_options(catalog: Catalog) -> list[dict]:
     )
 
 
+def skill_options(catalog: Catalog) -> list[dict]:
+    """Return catalog skills for the "Add a skill" search, sorted by name.
+
+    A few aliases are included so typing "PostgreSQL" finds SQL.
+    """
+    return sorted(
+        (
+            {
+                "id": s.id,
+                "name": s.name,
+                "category": s.category,
+                "aliases": list(s.aliases)[:8],
+            }
+            for s in catalog.skills.values()
+        ),
+        key=lambda s: s["name"].casefold(),
+    )
+
+
 def clean_target(raw) -> dict:
     """Validate the client's target selection and keep only the fields we store."""
     if not isinstance(raw, dict):
