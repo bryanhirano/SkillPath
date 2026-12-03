@@ -2,11 +2,7 @@ import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import { selectTargetRole } from "../backend/firebase.jsx";
-import {
-	FORMAT_OPTIONS,
-	loadSkillProfile,
-	PACE_OPTIONS,
-} from "../backend/skills.js";
+import { loadSkillProfile } from "../backend/skills.js";
 import Loading from "./Loading.jsx";
 import { Notice, Stepper } from "./ui.jsx";
 
@@ -23,9 +19,6 @@ const DEFAULT_PREFS = {
 	freeOnly: false,
 	interests: [],
 };
-
-const toggle = (list, id) =>
-	list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
 
 const GoalPage = () => {
 	const uid = useSelector((state) => state.authedUser);
@@ -121,7 +114,7 @@ const GoalPage = () => {
 		);
 	}
 
-	const { roles, categories } = profile.catalog;
+	const { roles } = profile.catalog;
 
 	return (
 		<div className="page page-narrow">
@@ -205,81 +198,7 @@ const GoalPage = () => {
 						</output>
 					</div>
 				</div>
-
-				<fieldset className="field">
-					<legend className="label">How quickly you learn new tools</legend>
-					<div className="segmented">
-						{PACE_OPTIONS.map((p) => (
-							<label
-								key={p.id}
-								className={prefs.pace === p.id ? "is-selected" : ""}
-							>
-								<input
-									type="radio"
-									name="pace"
-									value={p.id}
-									checked={prefs.pace === p.id}
-									onChange={() => set("pace", p.id)}
-								/>
-								{p.label}
-							</label>
-						))}
-					</div>
-				</fieldset>
-
-				<fieldset className="field">
-					<legend className="label">
-						Areas you're curious about{" "}
-						<span className="optional">(optional, moves these earlier)</span>
-					</legend>
-					<div className="chips">
-						{Object.entries(categories).map(([id, label]) => (
-							<label
-								key={id}
-								className={`chip ${prefs.interests.includes(id) ? "is-selected" : ""}`}
-							>
-								<input
-									type="checkbox"
-									checked={prefs.interests.includes(id)}
-									onChange={() => set("interests", toggle(prefs.interests, id))}
-								/>
-								{label}
-							</label>
-						))}
-					</div>
-				</fieldset>
-
-				<fieldset className="field">
-					<legend className="label">
-						Ways you like to learn <span className="optional">(optional)</span>
-					</legend>
-					<div className="chips">
-						{FORMAT_OPTIONS.map((f) => (
-							<label
-								key={f.id}
-								className={`chip ${prefs.formats.includes(f.id) ? "is-selected" : ""}`}
-							>
-								<input
-									type="checkbox"
-									checked={prefs.formats.includes(f.id)}
-									onChange={() => set("formats", toggle(prefs.formats, f.id))}
-								/>
-								{f.label}
-							</label>
-						))}
-						<label className={`chip ${prefs.freeOnly ? "is-selected" : ""}`}>
-							<input
-								type="checkbox"
-								checked={prefs.freeOnly}
-								onChange={() => set("freeOnly", !prefs.freeOnly)}
-							/>
-							Free resources only
-						</label>
-					</div>
-				</fieldset>
-
 				{error && <Notice kind="error">{error}</Notice>}
-
 				<div className="actions">
 					<button type="submit" className="btn btn-primary">
 						Build my pathway
