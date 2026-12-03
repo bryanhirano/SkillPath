@@ -194,9 +194,22 @@ def pick_resources(
             "format": r.format,
             "hours": r.hours,
             "cost": r.cost,
+            # The part of the resource that covers this step's levels, e.g. a
+            # 60-hour course for levels 1-3 is about 20 hours for one level.
+            "stepHours": _step_share(r, span),
         }
         for _, r in scored[:2]
     ]
+
+
+def _step_share(resource: Resource, span: set[int]) -> int:
+    """Whole hours of ``resource`` that cover the levels in ``span`` (at least 1).
+
+    Whole hours, so the parts shown under a step add up exactly to its total.
+    """
+    levels = range(resource.min_level, resource.max_level + 1)
+    covered = len(span & set(levels))
+    return max(1, round(resource.hours * covered / len(levels)))
 
 
 def practice_project(skill_id: str, to_level: int, hours: float, catalog: Catalog) -> dict:
@@ -223,7 +236,23 @@ def practice_project(skill_id: str, to_level: int, hours: float, catalog: Catalo
         "format": "project",
         "hours": round(hours * 0.3),
         "cost": "free",
+        "stepHours": round(hours * 0.3),  # the whole project is for this step
     }
+
+
+def _resources_and_hours(
+    skill_id: str, node: Node, estimate: int, catalog: Catalog, prefs: Preferences
+) -> tuple[list[dict], int]:
+    """A step's resources, and its hours.
+
+    Every resource listed counts: the step takes at least the part of each
+    course that covers these levels plus the practice project. If the
+    skill's own estimate is longer, the difference is practice on your own.
+    """
+    courses = pick_resources(skill_id, node.from_level, node.to_level, catalog, prefs)
+    project = practice_project(skill_id, node.to_level, estimate, catalog)
+    listed = project["hours"] + sum(course["stepHours"] for course in courses)
+    return courses + [project], max(estimate, round(listed))
 
 
 # Each step needs the running levels, the clock and the reason text together,
@@ -249,6 +278,7 @@ def build_pathway(  # pylint: disable=too-many-locals
         if skill.category in strong_categories:
             hours *= FAMILIARITY_DISCOUNT
         hours = max(2, round(hours))
+        resources, hours = _resources_and_hours(sid, n, hours, catalog, prefs)
         start, elapsed = elapsed, elapsed + hours
         running[sid] = n.to_level
 
@@ -295,8 +325,7 @@ def build_pathway(  # pylint: disable=too-many-locals
             "prerequisiteFor": sorted(n.induced_by),
             "dependsOn": sorted(n.deps),
             "reason": reason,
-            "resources": pick_resources(sid, n.from_level, n.to_level, catalog, prefs)
-            + [practice_project(sid, n.to_level, hours, catalog)],
+            "resources": resources,
         })
         projection.append({
             "week": steps[-1]["endWeek"],

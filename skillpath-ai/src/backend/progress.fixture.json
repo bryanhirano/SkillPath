@@ -1,0 +1,634 @@
+{
+	"role": "information-security-analyst",
+	"skills": {
+		"networking": 2,
+		"linux": 2,
+		"python": 3,
+		"cybersecurity": 2,
+		"communication": 3,
+		"security-monitoring": 1
+	},
+	"analysis": {
+		"readiness": 33.1,
+		"gaps": [
+			{
+				"skillId": "network-security",
+				"name": "Network Security",
+				"category": "security",
+				"current": 0,
+				"required": 4,
+				"currentLabel": "None",
+				"requiredLabel": "Advanced",
+				"gap": 4,
+				"importance": 5,
+				"status": "missing",
+				"interest": false,
+				"severity": 20
+			},
+			{
+				"skillId": "incident-response",
+				"name": "Incident Response",
+				"category": "security",
+				"current": 0,
+				"required": 4,
+				"currentLabel": "None",
+				"requiredLabel": "Advanced",
+				"gap": 4,
+				"importance": 4,
+				"status": "missing",
+				"interest": false,
+				"severity": 16
+			},
+			{
+				"skillId": "security-monitoring",
+				"name": "Security Monitoring (SIEM)",
+				"category": "security",
+				"current": 1,
+				"required": 4,
+				"currentLabel": "Awareness",
+				"requiredLabel": "Advanced",
+				"gap": 3,
+				"importance": 5,
+				"status": "partial",
+				"interest": false,
+				"severity": 15
+			},
+			{
+				"skillId": "vulnerability-management",
+				"name": "Vulnerability Management",
+				"category": "security",
+				"current": 0,
+				"required": 3,
+				"currentLabel": "None",
+				"requiredLabel": "Intermediate",
+				"gap": 3,
+				"importance": 4,
+				"status": "missing",
+				"interest": false,
+				"severity": 12
+			},
+			{
+				"skillId": "cybersecurity",
+				"name": "Cybersecurity",
+				"category": "security",
+				"current": 2,
+				"required": 4,
+				"currentLabel": "Beginner",
+				"requiredLabel": "Advanced",
+				"gap": 2,
+				"importance": 5,
+				"status": "partial",
+				"interest": false,
+				"severity": 10
+			},
+			{
+				"skillId": "security-compliance",
+				"name": "Security Governance & Compliance",
+				"category": "security",
+				"current": 0,
+				"required": 3,
+				"currentLabel": "None",
+				"requiredLabel": "Intermediate",
+				"gap": 3,
+				"importance": 3,
+				"status": "missing",
+				"interest": false,
+				"severity": 9
+			},
+			{
+				"skillId": "networking",
+				"name": "Networking",
+				"category": "security",
+				"current": 2,
+				"required": 3,
+				"currentLabel": "Beginner",
+				"requiredLabel": "Intermediate",
+				"gap": 1,
+				"importance": 4,
+				"status": "partial",
+				"interest": false,
+				"severity": 4
+			},
+			{
+				"skillId": "linux",
+				"name": "Linux",
+				"category": "cloud",
+				"current": 2,
+				"required": 3,
+				"currentLabel": "Beginner",
+				"requiredLabel": "Intermediate",
+				"gap": 1,
+				"importance": 3,
+				"status": "partial",
+				"interest": false,
+				"severity": 3
+			}
+		],
+		"strengths": [
+			{
+				"skillId": "communication",
+				"name": "Communication",
+				"category": "business",
+				"current": 3,
+				"required": 3,
+				"currentLabel": "Intermediate",
+				"requiredLabel": "Intermediate",
+				"gap": 0,
+				"importance": 3,
+				"status": "met",
+				"interest": false,
+				"severity": 0
+			},
+			{
+				"skillId": "python",
+				"name": "Python",
+				"category": "programming",
+				"current": 3,
+				"required": 2,
+				"currentLabel": "Intermediate",
+				"requiredLabel": "Beginner",
+				"gap": 0,
+				"importance": 3,
+				"status": "met",
+				"interest": false,
+				"severity": 0
+			}
+		],
+		"pathway": {
+			"steps": [
+				{
+					"order": 1,
+					"skillId": "security-compliance",
+					"name": "Security Governance & Compliance",
+					"category": "security",
+					"fromLevel": 0,
+					"toLevel": 3,
+					"fromLabel": "None",
+					"toLabel": "Intermediate",
+					"hours": 40,
+					"startWeek": 1,
+					"endWeek": 7,
+					"prerequisiteFor": [],
+					"dependsOn": [],
+					"reason": "Information Security Analyst needs Security Governance & Compliance at Intermediate level, importance 3 of 5. This is new for you.",
+					"resources": [
+						{
+							"id": "nist-csf",
+							"title": "NIST Cybersecurity Framework",
+							"provider": "NIST",
+							"url": "https://www.nist.gov/cyberframework",
+							"format": "docs",
+							"hours": 8.0,
+							"cost": "free",
+							"stepHours": 8
+						},
+						{
+							"id": "project-security-compliance-3",
+							"title": "Project: apply Security Governance & Compliance on your own in a hardening review of a lab environment, then ask a colleague to review it.",
+							"provider": "Hands-on",
+							"url": null,
+							"format": "project",
+							"hours": 12,
+							"cost": "free",
+							"stepHours": 12
+						}
+					],
+					"phase": "Foundations"
+				},
+				{
+					"order": 2,
+					"skillId": "networking",
+					"name": "Networking",
+					"category": "security",
+					"fromLevel": 2,
+					"toLevel": 3,
+					"fromLabel": "Beginner",
+					"toLabel": "Intermediate",
+					"hours": 27,
+					"startWeek": 7,
+					"endWeek": 12,
+					"prerequisiteFor": [],
+					"dependsOn": [],
+					"reason": "Information Security Analyst needs Networking at Intermediate level, importance 4 of 5. You're at Beginner. Unlocks 5 later steps.",
+					"resources": [
+						{
+							"id": "netacad",
+							"title": "Cisco Networking Academy courses",
+							"provider": "Cisco",
+							"url": "https://www.netacad.com/",
+							"format": "course",
+							"hours": 40.0,
+							"cost": "free",
+							"stepHours": 13
+						},
+						{
+							"id": "professor-messer",
+							"title": "CompTIA A+, Network+ and Security+ video courses",
+							"provider": "Professor Messer",
+							"url": "https://www.professormesser.com/",
+							"format": "course",
+							"hours": 30.0,
+							"cost": "free",
+							"stepHours": 10
+						},
+						{
+							"id": "project-networking-3",
+							"title": "Project: apply Networking on your own in a hardening review of a lab environment, then ask a colleague to review it.",
+							"provider": "Hands-on",
+							"url": null,
+							"format": "project",
+							"hours": 4,
+							"cost": "free",
+							"stepHours": 4
+						}
+					],
+					"phase": "Foundations"
+				},
+				{
+					"order": 3,
+					"skillId": "network-security",
+					"name": "Network Security",
+					"category": "security",
+					"fromLevel": 0,
+					"toLevel": 4,
+					"fromLabel": "None",
+					"toLabel": "Advanced",
+					"hours": 70,
+					"startWeek": 12,
+					"endWeek": 23,
+					"prerequisiteFor": [],
+					"dependsOn": ["networking"],
+					"reason": "Information Security Analyst needs Network Security at Advanced level, importance 5 of 5. This is new for you.",
+					"resources": [
+						{
+							"id": "wireshark-guide",
+							"title": "Wireshark User's Guide",
+							"provider": "Wireshark",
+							"url": "https://www.wireshark.org/docs/wsug_html_chunked/",
+							"format": "docs",
+							"hours": 10.0,
+							"cost": "free",
+							"stepHours": 10
+						},
+						{
+							"id": "netacad",
+							"title": "Cisco Networking Academy courses",
+							"provider": "Cisco",
+							"url": "https://www.netacad.com/",
+							"format": "course",
+							"hours": 40.0,
+							"cost": "free",
+							"stepHours": 40
+						},
+						{
+							"id": "project-network-security-4",
+							"title": "Stretch: lead Network Security work in a hardening review of a lab environment at work, and share what you learned with your team.",
+							"provider": "Hands-on",
+							"url": null,
+							"format": "project",
+							"hours": 20,
+							"cost": "free",
+							"stepHours": 20
+						}
+					],
+					"phase": "Foundations"
+				},
+				{
+					"order": 4,
+					"skillId": "security-monitoring",
+					"name": "Security Monitoring (SIEM)",
+					"category": "security",
+					"fromLevel": 1,
+					"toLevel": 4,
+					"fromLabel": "Awareness",
+					"toLabel": "Advanced",
+					"hours": 52,
+					"startWeek": 23,
+					"endWeek": 32,
+					"prerequisiteFor": [],
+					"dependsOn": ["networking"],
+					"reason": "Information Security Analyst needs Security Monitoring (SIEM) at Advanced level, importance 5 of 5. You're at Awareness.",
+					"resources": [
+						{
+							"id": "splunk-training",
+							"title": "Splunk training and free courses",
+							"provider": "Splunk",
+							"url": "https://www.splunk.com/en_us/training.html",
+							"format": "course",
+							"hours": 15.0,
+							"cost": "free",
+							"stepHours": 10
+						},
+						{
+							"id": "tryhackme",
+							"title": "TryHackMe learning paths",
+							"provider": "TryHackMe",
+							"url": "https://tryhackme.com/",
+							"format": "interactive",
+							"hours": 40.0,
+							"cost": "free",
+							"stepHours": 27
+						},
+						{
+							"id": "project-security-monitoring-4",
+							"title": "Stretch: lead Security Monitoring (SIEM) work in a hardening review of a lab environment at work, and share what you learned with your team.",
+							"provider": "Hands-on",
+							"url": null,
+							"format": "project",
+							"hours": 15,
+							"cost": "free",
+							"stepHours": 15
+						}
+					],
+					"phase": "Core skills"
+				},
+				{
+					"order": 5,
+					"skillId": "vulnerability-management",
+					"name": "Vulnerability Management",
+					"category": "security",
+					"fromLevel": 0,
+					"toLevel": 3,
+					"fromLabel": "None",
+					"toLabel": "Intermediate",
+					"hours": 50,
+					"startWeek": 32,
+					"endWeek": 40,
+					"prerequisiteFor": [],
+					"dependsOn": ["networking"],
+					"reason": "Information Security Analyst needs Vulnerability Management at Intermediate level, importance 4 of 5. This is new for you.",
+					"resources": [
+						{
+							"id": "tryhackme",
+							"title": "TryHackMe learning paths",
+							"provider": "TryHackMe",
+							"url": "https://tryhackme.com/",
+							"format": "interactive",
+							"hours": 40.0,
+							"cost": "free",
+							"stepHours": 40
+						},
+						{
+							"id": "project-vulnerability-management-3",
+							"title": "Project: apply Vulnerability Management on your own in a hardening review of a lab environment, then ask a colleague to review it.",
+							"provider": "Hands-on",
+							"url": null,
+							"format": "project",
+							"hours": 10,
+							"cost": "free",
+							"stepHours": 10
+						}
+					],
+					"phase": "Core skills"
+				},
+				{
+					"order": 6,
+					"skillId": "cybersecurity",
+					"name": "Cybersecurity",
+					"category": "security",
+					"fromLevel": 2,
+					"toLevel": 4,
+					"fromLabel": "Beginner",
+					"toLabel": "Advanced",
+					"hours": 62,
+					"startWeek": 40,
+					"endWeek": 51,
+					"prerequisiteFor": [],
+					"dependsOn": ["networking"],
+					"reason": "Information Security Analyst needs Cybersecurity at Advanced level, importance 5 of 5. You're at Beginner. Unlocks 1 later step.",
+					"resources": [
+						{
+							"id": "professor-messer",
+							"title": "CompTIA A+, Network+ and Security+ video courses",
+							"provider": "Professor Messer",
+							"url": "https://www.professormesser.com/",
+							"format": "course",
+							"hours": 30.0,
+							"cost": "free",
+							"stepHours": 10
+						},
+						{
+							"id": "tryhackme",
+							"title": "TryHackMe learning paths",
+							"provider": "TryHackMe",
+							"url": "https://tryhackme.com/",
+							"format": "interactive",
+							"hours": 40.0,
+							"cost": "free",
+							"stepHours": 13
+						},
+						{
+							"id": "project-cybersecurity-4",
+							"title": "Stretch: lead Cybersecurity work in a hardening review of a lab environment at work, and share what you learned with your team.",
+							"provider": "Hands-on",
+							"url": null,
+							"format": "project",
+							"hours": 19,
+							"cost": "free",
+							"stepHours": 19
+						}
+					],
+					"phase": "Role-ready"
+				},
+				{
+					"order": 7,
+					"skillId": "incident-response",
+					"name": "Incident Response",
+					"category": "security",
+					"fromLevel": 0,
+					"toLevel": 4,
+					"fromLabel": "None",
+					"toLabel": "Advanced",
+					"hours": 75,
+					"startWeek": 51,
+					"endWeek": 63,
+					"prerequisiteFor": [],
+					"dependsOn": ["cybersecurity"],
+					"reason": "Information Security Analyst needs Incident Response at Advanced level, importance 4 of 5. This is new for you.",
+					"resources": [
+						{
+							"id": "project-incident-response-4",
+							"title": "Stretch: lead Incident Response work in a hardening review of a lab environment at work, and share what you learned with your team.",
+							"provider": "Hands-on",
+							"url": null,
+							"format": "project",
+							"hours": 22,
+							"cost": "free",
+							"stepHours": 22
+						}
+					],
+					"phase": "Role-ready"
+				},
+				{
+					"order": 8,
+					"skillId": "linux",
+					"name": "Linux",
+					"category": "cloud",
+					"fromLevel": 2,
+					"toLevel": 3,
+					"fromLabel": "Beginner",
+					"toLabel": "Intermediate",
+					"hours": 24,
+					"startWeek": 63,
+					"endWeek": 67,
+					"prerequisiteFor": [],
+					"dependsOn": [],
+					"reason": "Information Security Analyst needs Linux at Intermediate level, importance 3 of 5. You're at Beginner.",
+					"resources": [
+						{
+							"id": "overthewire",
+							"title": "OverTheWire wargames",
+							"provider": "OverTheWire",
+							"url": "https://overthewire.org/wargames/",
+							"format": "interactive",
+							"hours": 20.0,
+							"cost": "free",
+							"stepHours": 7
+						},
+						{
+							"id": "tryhackme",
+							"title": "TryHackMe learning paths",
+							"provider": "TryHackMe",
+							"url": "https://tryhackme.com/",
+							"format": "interactive",
+							"hours": 40.0,
+							"cost": "free",
+							"stepHours": 13
+						},
+						{
+							"id": "project-linux-3",
+							"title": "Project: apply Linux on your own in a deployed side project, then ask a colleague to review it.",
+							"provider": "Hands-on",
+							"url": null,
+							"format": "project",
+							"hours": 4,
+							"cost": "free",
+							"stepHours": 4
+						}
+					],
+					"phase": "Role-ready"
+				}
+			],
+			"milestones": [
+				{
+					"title": "Foundations",
+					"week": 23,
+					"stepOrders": [1, 2, 3],
+					"skills": [
+						"Security Governance & Compliance",
+						"Networking",
+						"Network Security"
+					],
+					"readiness": 57.9
+				},
+				{
+					"title": "Core skills",
+					"week": 40,
+					"stepOrders": [4, 5],
+					"skills": ["Security Monitoring (SIEM)", "Vulnerability Management"],
+					"readiness": 78.2
+				},
+				{
+					"title": "Role-ready",
+					"week": 67,
+					"stepOrders": [6, 7, 8],
+					"skills": ["Cybersecurity", "Incident Response", "Linux"],
+					"readiness": 100.0
+				}
+			],
+			"projection": [
+				{
+					"week": 0,
+					"readiness": 33.1
+				},
+				{
+					"week": 7,
+					"readiness": 39.8
+				},
+				{
+					"week": 12,
+					"readiness": 42.9
+				},
+				{
+					"week": 23,
+					"readiness": 57.9
+				},
+				{
+					"week": 32,
+					"readiness": 69.2
+				},
+				{
+					"week": 40,
+					"readiness": 78.2
+				},
+				{
+					"week": 51,
+					"readiness": 85.7
+				},
+				{
+					"week": 63,
+					"readiness": 97.7
+				},
+				{
+					"week": 67,
+					"readiness": 100.0
+				}
+			],
+			"totalHours": 400,
+			"totalWeeks": 67,
+			"hoursPerWeek": 6.0,
+			"pace": "steady"
+		}
+	},
+	"cases": {
+		"none": {
+			"done": [],
+			"expected": {
+				"readiness": 33.1,
+				"weeksLeft": 67,
+				"stepsDone": 0
+			}
+		},
+		"first": {
+			"done": ["security-compliance"],
+			"expected": {
+				"readiness": 39.8,
+				"weeksLeft": 60,
+				"stepsDone": 1
+			}
+		},
+		"firstTwo": {
+			"done": ["security-compliance", "networking"],
+			"expected": {
+				"readiness": 42.9,
+				"weeksLeft": 56,
+				"stepsDone": 2
+			}
+		},
+		"thirdOnly": {
+			"done": ["network-security"],
+			"expected": {
+				"readiness": 48.1,
+				"weeksLeft": 55,
+				"stepsDone": 1
+			}
+		},
+		"all": {
+			"done": [
+				"security-compliance",
+				"networking",
+				"network-security",
+				"security-monitoring",
+				"vulnerability-management",
+				"cybersecurity",
+				"incident-response",
+				"linux"
+			],
+			"expected": {
+				"readiness": 100.0,
+				"weeksLeft": 0,
+				"stepsDone": 8
+			}
+		}
+	}
+}

@@ -5,6 +5,7 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 // example, functions deployed before that field was added).
 import skillsData from "../../../functions/skillpath/data/skills.json";
 import { selectTargetRole } from "./firebase.jsx";
+import { LEVEL_LABELS } from "./levels.js";
 import { getSavedResumeDashboard } from "./resumeDashboard.js";
 
 /**
@@ -23,14 +24,7 @@ import { getSavedResumeDashboard } from "./resumeDashboard.js";
  * - progress/{analysisId}/{skillId}: when a pathway step was marked done.
  */
 
-export const LEVEL_LABELS = [
-	"None",
-	"Awareness",
-	"Beginner",
-	"Intermediate",
-	"Advanced",
-	"Expert",
-];
+export { LEVEL_LABELS };
 
 export const DEFAULT_ADDED_LEVEL = 2;
 
@@ -77,6 +71,8 @@ export async function loadCatalog() {
 		savedTarget: data?.savedTarget ?? null,
 		latestAnalysisId: data?.latestAnalysisId ?? null,
 		latestAnalysis: data?.latestAnalysis ?? null,
+		// Fingerprint of the skills, roles and resources the server has now.
+		catalogVersion: data?.catalogVersion ?? null,
 	};
 }
 
@@ -319,23 +315,35 @@ const pendingRebuilds = new Map();
 
 /**
  * The learner's current pathway. If their skills changed since it was built,
- * it is rebuilt first (same role, preferences and current role), and steps
- * they had marked done carry over when the step is still in the plan.
+ * or it was built from older catalog data, it is rebuilt first (same role,
+ * preferences and current role), and steps they had marked done carry over
+ * when the step is still in the plan.
  *
  * `onRebuild()` is called just before a rebuild starts, so the page can say so.
- * Returns { profile, analysis, analysisId, progress, rebuilt, rebuildError }.
+ * Returns { profile, analysis, analysisId, progress, rebuilt, rebuiltFor,
+ * rebuildError }, where rebuiltFor is "skills" or "catalog".
  */
 export async function loadPathway(uid, { onRebuild } = {}) {
 	const profile = await loadSkillProfile(uid);
-	const { latestAnalysis, latestAnalysisId, savedTarget } = profile.catalog;
+	const { latestAnalysis, latestAnalysisId, savedTarget, catalogVersion } =
+		profile.catalog;
 	const analysis = latestAnalysis;
 	const analysisId = latestAnalysisId;
 	const progress = await loadProgress(uid, analysisId).catch(() => ({}));
 
 	const canRebuild = Boolean(analysis && savedTarget?.roleId);
-	if (!canRebuild || !skillsChanged(analysis.inputSkills, profile.active)) {
+	// Rebuild when the learner's skills changed, or when the pathway was made
+	// from older catalog data (for example before new resources were added).
+	const skillsMoved =
+		canRebuild && skillsChanged(analysis.inputSkills, profile.active);
+	const catalogMoved =
+		canRebuild &&
+		Boolean(catalogVersion) &&
+		analysis.catalogVersion !== catalogVersion;
+	if (!skillsMoved && !catalogMoved) {
 		return { profile, analysis, analysisId, progress, rebuilt: false };
 	}
+	const rebuiltFor = skillsMoved ? "skills" : "catalog";
 
 	onRebuild?.();
 	if (!pendingRebuilds.has(uid)) {
@@ -374,6 +382,7 @@ export async function loadPathway(uid, { onRebuild } = {}) {
 			analysisId: result.analysisId,
 			progress: carried,
 			rebuilt: true,
+			rebuiltFor,
 		};
 	} catch (error) {
 		// Show the older pathway rather than nothing, and say it is out of date.
