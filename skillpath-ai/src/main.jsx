@@ -7,8 +7,6 @@ import App from "./components/App"; // Make sure this path matches your folder s
 // Import your perfectly fixed store
 import { store } from "./store";
 
-console.log("VITE IS RUNNING MAIN.JSX - The store is:", store);
-
 const root = ReactDOM.createRoot(document.getElementById("root"));
 
 root.render(

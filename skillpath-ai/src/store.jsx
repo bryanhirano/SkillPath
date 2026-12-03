@@ -4,6 +4,8 @@ import reducer from "./reducers";
 
 export const store = configureStore({
 	reducer: reducer,
-	// This adds your custom logger while keeping the default middleware (like Thunk)
-	middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(logger),
+	middleware: (getDefaultMiddleware) =>
+		import.meta.env.DEV
+			? getDefaultMiddleware().concat(logger)
+			: getDefaultMiddleware(),
 });

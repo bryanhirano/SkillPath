@@ -6,7 +6,6 @@ export default function authedUser(state = null, action) {
 			return action.id;
 
 		case LOG_OUT_USER:
-			console.log("triggered");
 			return null;
 
 		default:
