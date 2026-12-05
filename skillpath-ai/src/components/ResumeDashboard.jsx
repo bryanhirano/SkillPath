@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
+import { applyProgress } from "../backend/progress.js";
 import { deleteCurrentResume } from "../backend/resumeStorage.js";
 import { LEVEL_LABELS, loadPathway, resumeLabel } from "../backend/skills.js";
 import Loading from "./Loading.jsx";
@@ -12,25 +13,6 @@ import { LevelBar, Notice } from "./ui.jsx";
  * The resume itself isn't stored, only these results. "Replace resume"
  * deletes them before the upload page.
  */
-
-/** "University of Maryland, expected December 2026" for one education record. */
-const educationNote = (d) => {
-	const date =
-		d.graduation_date &&
-		(d.graduation_status === "expected"
-			? `expected ${d.graduation_date}`
-			: d.graduation_status === "completed"
-				? `graduated ${d.graduation_date}`
-				: d.graduation_date);
-	return [d.institution, date].filter(Boolean).join(", ");
-};
-
-const DEGREE_ORDER = [
-	"Doctorate",
-	"Master's Degree",
-	"Bachelor's Degree",
-	"Associate Degree",
-];
 
 const ResumeDashboard = () => {
 	const uid = useSelector((state) => state.authedUser);
@@ -50,8 +32,11 @@ const ResumeDashboard = () => {
 		// The pathway is rebuilt if the skills changed, so the target role card
 		// shows current readiness.
 		loadPathway(uid)
-			.then(({ profile: data, analysis }) => {
-				if (!cancelled) setProfile({ ...data, latest: analysis });
+			.then(({ profile: data, analysis, progress }) => {
+				if (cancelled) return;
+				// Readiness and gaps include the pathway steps marked done.
+				const live = analysis ? applyProgress(analysis, progress) : null;
+				setProfile({ ...data, latest: analysis, live });
 			})
 			.catch((err) => {
 				if (!cancelled)
@@ -101,12 +86,14 @@ const ResumeDashboard = () => {
 	}
 
 	const { dashboard, active: skills } = profile;
-	const analysis = dashboard?.analysis ?? {};
 	const source = dashboard?.source; // { fileName, characterCount }
 	const advanced = skills.filter((s) => s.level >= 4).length;
-	const degree = DEGREE_ORDER.find((d) => analysis.education?.includes(d));
 	const latest = profile.latest;
-	const gaps = latest?.gaps ?? [];
+	const readiness = profile.live?.readiness ?? latest?.readiness ?? 0;
+	// Skills still below what the role needs, most important gap first.
+	const gaps = (profile.live?.rows ?? latest?.gaps ?? []).filter(
+		(row) => row.gap > 0,
+	);
 
 	if (!profile.hasResume && skills.length === 0) {
 		return (
@@ -190,14 +177,6 @@ const ResumeDashboard = () => {
 					<dt>advanced or expert</dt>
 					<dd>{advanced}</dd>
 				</div>
-				<div>
-					<dt>years of experience</dt>
-					<dd>{analysis.yearsExperience ?? "–"}</dd>
-				</div>
-				<div>
-					<dt>highest education</dt>
-					<dd className="stat-text">{degree ?? "–"}</dd>
-				</div>
 			</dl>
 
 			<div className="dash-grid">
@@ -250,17 +229,17 @@ const ResumeDashboard = () => {
 							<>
 								<p className="target-title">{latest.target?.title}</p>
 								<p className="target-ready">
-									<strong>{Math.round(latest.readiness ?? 0)}%</strong> ready
+									<strong>{Math.round(readiness)}%</strong> ready
 								</p>
 								<div
 									className="meter"
 									role="progressbar"
 									aria-label="Readiness for the role"
-									aria-valuenow={Math.round(latest.readiness ?? 0)}
+									aria-valuenow={Math.round(readiness)}
 									aria-valuemin={0}
 									aria-valuemax={100}
 								>
-									<span style={{ width: `${latest.readiness ?? 0}%` }} />
+									<span style={{ width: `${readiness}%` }} />
 								</div>
 								{gaps.length > 0 && (
 									<ul className="gap-list">
@@ -274,6 +253,7 @@ const ResumeDashboard = () => {
 										))}
 									</ul>
 								)}
+								<br></br>
 								<Link className="btn btn-primary btn-small" to="/training">
 									Open your pathway
 								</Link>
@@ -286,43 +266,6 @@ const ResumeDashboard = () => {
 							</p>
 						)}
 					</section>
-
-					{profile.hasResume && (
-						<section className="panel" aria-labelledby="dash-mentions">
-							<h2 id="dash-mentions">Mentioned in your resume</h2>
-							<h3 className="mini-title">Education</h3>
-							{analysis.educationDetails?.length ? (
-								<ul className="education-list">
-									{analysis.educationDetails.map((d) => (
-										<li
-											key={`${d.degree_level}-${d.degree}-${d.field}-${d.institution}`}
-										>
-											<span>
-												{[d.degree, d.field && `in ${d.field}`]
-													.filter(Boolean)
-													.join(" ")}
-											</span>
-											{(d.institution || d.graduation_date) && (
-												<span className="muted small">{educationNote(d)}</span>
-											)}
-										</li>
-									))}
-								</ul>
-							) : (
-								<p className="muted">
-									{analysis.education?.length
-										? analysis.education.join(", ")
-										: "No degrees found."}
-								</p>
-							)}
-							<h3 className="mini-title">Job titles</h3>
-							<p className="muted">
-								{analysis.possibleOccupations?.length
-									? analysis.possibleOccupations.join(", ")
-									: "None of our listed roles."}
-							</p>
-						</section>
-					)}
 				</div>
 			</div>
 		</div>

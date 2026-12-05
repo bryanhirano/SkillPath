@@ -5,6 +5,7 @@ Swap those files for an O*NET-derived import without touching the rest of the en
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -89,6 +90,9 @@ class Catalog:  # pylint: disable=too-many-instance-attributes
     # {"name": "Cybersecurity", "categories": ["security"], "message": "..."}.
     # None means any job description is accepted.
     focus: dict | None = None
+    # Short fingerprint of the catalog data. Saved pathways record it, so the
+    # web app can tell when one was built from older skills or resources.
+    version: str = ""
     _alias_index: dict[str, str] = field(default_factory=dict, repr=False)
     _alias_pattern: re.Pattern | None = field(default=None, repr=False)
     _phrase_patterns: list[tuple[re.Pattern, str]] = field(default_factory=list, repr=False)
@@ -183,6 +187,12 @@ def _load_json(name: str) -> dict:
         return json.load(fh)
 
 
+def _fingerprint(*docs: dict) -> str:
+    """12-character hash of the data itself, so reformatting a file doesn't change it."""
+    text = json.dumps(docs, sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
 @lru_cache(maxsize=1)
 def load_catalog() -> Catalog:
     """Load, construct, validate, and cache the skill catalog."""
@@ -232,7 +242,12 @@ def load_catalog() -> Catalog:
         for x in resources_doc["resources"]
     ]
     catalog = Catalog(
-        skills_doc["categories"], skills, roles, resources, focus=roles_doc.get("focus")
+        skills_doc["categories"],
+        skills,
+        roles,
+        resources,
+        focus=roles_doc.get("focus"),
+        version=_fingerprint(skills_doc, roles_doc, resources_doc),
     )
     validate_catalog(catalog)
     return catalog

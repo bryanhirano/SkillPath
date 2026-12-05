@@ -281,6 +281,193 @@
 			"format": "course",
 			"hours": 25,
 			"cost": "free"
+		},
+		{
+			"id": "scrum-guide",
+			"title": "The Scrum Guide",
+			"provider": "Scrum.org and Scrum Inc.",
+			"url": "https://scrumguides.org/scrum-guide.html",
+			"skills": ["agile"],
+			"levels": [1, 2],
+			"format": "docs",
+			"hours": 3,
+			"cost": "free"
+		},
+		{
+			"id": "postman-student-expert",
+			"title": "API Fundamentals Student Expert",
+			"provider": "Postman Academy",
+			"url": "https://academy.postman.com/postman-api-fundamentals-student-expert-certification-1",
+			"skills": ["apis"],
+			"levels": [1, 3],
+			"format": "interactive",
+			"hours": 4,
+			"cost": "free"
+		},
+		{
+			"id": "openstax-budgeting",
+			"title": "Principles of Accounting, Vol. 2: Budgeting (chapter 7)",
+			"provider": "OpenStax",
+			"url": "https://openstax.org/books/principles-managerial-accounting/pages/7-why-it-matters",
+			"skills": ["budgeting"],
+			"levels": [1, 2],
+			"format": "book",
+			"hours": 8,
+			"cost": "free"
+		},
+		{
+			"id": "openstax-communication",
+			"title": "Organizational Behavior: Communication (chapter 11)",
+			"provider": "OpenStax",
+			"url": "https://openstax.org/books/organizational-behavior/pages/11-introduction",
+			"skills": ["communication"],
+			"levels": [1, 3],
+			"format": "book",
+			"hours": 6,
+			"cost": "free"
+		},
+		{
+			"id": "google-tech-writing",
+			"title": "Technical Writing One and Two",
+			"provider": "Google",
+			"url": "https://developers.google.com/tech-writing",
+			"skills": ["communication"],
+			"levels": [2, 4],
+			"format": "course",
+			"hours": 9,
+			"cost": "free"
+		},
+		{
+			"id": "hubspot-customer-support",
+			"title": "Delivering Exceptional Customer Support",
+			"provider": "HubSpot Academy",
+			"url": "https://academy.hubspot.com/courses/delivering-exceptional-customer-support",
+			"skills": ["customer-service"],
+			"levels": [1, 3],
+			"format": "course",
+			"hours": 3,
+			"cost": "free"
+		},
+		{
+			"id": "openstax-leadership",
+			"title": "Principles of Management: Leadership (chapter 13)",
+			"provider": "OpenStax",
+			"url": "https://openstax.org/books/principles-management/pages/13-introduction",
+			"skills": ["leadership"],
+			"levels": [1, 3],
+			"format": "book",
+			"hours": 8,
+			"cost": "free"
+		},
+		{
+			"id": "openlearn-thinking-tools",
+			"title": "Digital thinking tools for better decision making",
+			"provider": "The Open University (OpenLearn)",
+			"url": "https://www.open.edu/openlearn/digital-computing/digital-thinking-tools-better-decision-making/content-section-overview",
+			"skills": ["problem-solving"],
+			"levels": [1, 3],
+			"format": "course",
+			"hours": 24,
+			"cost": "free"
+		},
+		{
+			"id": "openlearn-making-decisions",
+			"title": "Making decisions",
+			"provider": "The Open University (OpenLearn)",
+			"url": "https://www.open.edu/openlearn/money-business/leadership-management/making-decisions/content-section-0",
+			"skills": ["problem-solving", "leadership"],
+			"levels": [2, 4],
+			"format": "course",
+			"hours": 4,
+			"cost": "free"
+		},
+		{
+			"id": "bccampus-project-management",
+			"title": "Project Management (2nd edition)",
+			"provider": "BCcampus Open Textbooks",
+			"url": "https://opentextbc.ca/projectmanagement/",
+			"skills": ["project-management"],
+			"levels": [1, 3],
+			"format": "book",
+			"hours": 25,
+			"cost": "free"
+		},
+		{
+			"id": "openlearn-pm-101",
+			"title": "Project Management 101: The Ultimate Beginner's Guide",
+			"provider": "The Open University (OpenLearn Create)",
+			"url": "https://www.open.edu/openlearncreate/course/view.php?id=17558",
+			"skills": ["project-management"],
+			"levels": [1, 1],
+			"format": "course",
+			"hours": 1,
+			"cost": "free"
+		},
+		{
+			"id": "owasp-dev-guide-design",
+			"title": "OWASP Developer Guide: Secure design",
+			"provider": "OWASP",
+			"url": "https://devguide.owasp.org/04-design",
+			"skills": ["security-architecture"],
+			"levels": [1, 3],
+			"format": "docs",
+			"hours": 6,
+			"cost": "free"
+		},
+		{
+			"id": "nist-zero-trust",
+			"title": "Zero Trust Architecture (NIST SP 800-207)",
+			"provider": "NIST",
+			"url": "https://csrc.nist.gov/pubs/sp/800/207/final",
+			"skills": ["security-architecture"],
+			"levels": [2, 4],
+			"format": "docs",
+			"hours": 8,
+			"cost": "free"
+		},
+		{
+			"id": "mit-software-construction",
+			"title": "Software Construction (6.005) readings",
+			"provider": "MIT OpenCourseWare",
+			"url": "https://ocw.mit.edu/courses/6-005-software-construction-spring-2016/pages/readings/",
+			"skills": ["software-design", "software-testing"],
+			"levels": [1, 3],
+			"format": "course",
+			"hours": 40,
+			"cost": "free"
+		},
+		{
+			"id": "refactoring-guru-patterns",
+			"title": "Design Patterns",
+			"provider": "Refactoring.Guru",
+			"url": "https://refactoring.guru/design-patterns",
+			"skills": ["software-design"],
+			"levels": [2, 4],
+			"format": "docs",
+			"hours": 15,
+			"cost": "free"
+		},
+		{
+			"id": "mit-testing-reading",
+			"title": "Reading 3: Testing (6.005)",
+			"provider": "MIT OpenCourseWare",
+			"url": "https://ocw.mit.edu/ans7870/6/6.005/s16/classes/03-testing/",
+			"skills": ["software-testing"],
+			"levels": [1, 3],
+			"format": "docs",
+			"hours": 3,
+			"cost": "free"
+		},
+		{
+			"id": "tale-of-two-systems",
+			"title": "A Tale of Two Systems: systems analysis and design",
+			"provider": "Open Oregon State",
+			"url": "https://open.oregonstate.education/taleoftwosystems1e/",
+			"skills": ["systems-analysis"],
+			"levels": [1, 3],
+			"format": "book",
+			"hours": 20,
+			"cost": "free"
 		}
 	]
 }

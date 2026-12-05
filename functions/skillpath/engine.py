@@ -12,7 +12,19 @@ from .extraction import SpanTagger
 from .gap import InputError, TargetProfile, analyze_gaps, resolve_target, sanitize_levels
 from .pathway import Preferences, build_pathway, suggest_electives
 
-ENGINE_VERSION = "0.1.0"
+# Bump when the shape or meaning of a saved analysis changes. 0.3.0: each
+# resource records the hours that cover its step ("stepHours"), and a step
+# is never shorter than all its resources together.
+ENGINE_VERSION = "0.3.0"
+
+
+def plan_version(catalog: Catalog) -> str:
+    """Engine and catalog versions together, e.g. "0.2.0+77e8e5d47d87".
+
+    Saved analyses record it; when it differs from the current one the web app
+    rebuilds the pathway, so new resources or engine fixes reach everyone.
+    """
+    return f"{ENGINE_VERSION}+{catalog.version}"
 
 
 def analyze(
@@ -41,6 +53,7 @@ def analyze(
 
     return {
         "engineVersion": ENGINE_VERSION,
+        "catalogVersion": plan_version(catalog),
         "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "currentRole": (payload.get("currentRole") or "").strip()[:80] or None,
         "target": target.to_dict(),

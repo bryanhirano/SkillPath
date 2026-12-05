@@ -12,6 +12,7 @@ from firebase_admin import db
 from firebase_functions import https_fn, options
 
 from skillpath.catalog import load_catalog
+from skillpath.engine import plan_version
 from skillpath.extraction import get_default_tagger
 from skillpath.gap import InputError
 from skillpath.targets import role_options, select_target, skill_options
@@ -43,6 +44,8 @@ def list_target_roles(req: https_fn.CallableRequest) -> dict:
         "roles": role_options(catalog),
         "skills": skill_options(catalog),
         "categories": catalog.categories,
+        # Lets the web app rebuild a saved pathway made from older catalog data.
+        "catalogVersion": plan_version(catalog),
         "savedTarget": profile.get("target"),
         "latestAnalysisId": latest_id if latest else None,
         "latestAnalysis": latest,

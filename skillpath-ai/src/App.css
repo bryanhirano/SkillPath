@@ -867,6 +867,11 @@ legend {
 	font-weight: 700;
 }
 
+.stats-note {
+	margin: 1rem 0 0;
+	max-width: 36rem;
+}
+
 .stats .stat-text {
 	font-size: 1.5rem;
 	line-height: 1.15;
@@ -1059,6 +1064,18 @@ legend {
 	font-size: 0.9rem;
 }
 
+/* A finished step's estimate no longer counts toward the time left. */
+.route-step.is-done .step-time span {
+	text-decoration: line-through;
+	opacity: 0.6;
+}
+
+.step-time-note {
+	margin: 0.75rem 0 0;
+	color: var(--muted);
+	font-size: 0.9rem;
+}
+
 .step-reason {
 	margin: 1rem 0;
 }
@@ -1168,6 +1185,11 @@ legend {
 .stand-gap {
 	color: var(--muted);
 	white-space: nowrap;
+}
+
+/* A finished pathway step moved this skill up. */
+.is-raised .stand-gap {
+	color: var(--apricot);
 }
 
 .level-bar {
